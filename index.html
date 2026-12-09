@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Look up EUCAST v16.1 MIC breakpoints by organism and antimicrobial. Independent reference and teaching tool; cross-check against the EUCAST tables.">
+<meta name="robots" content="noindex">
+<title>Breakpoint Finder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, a lab reference tool
+   IDEA a broth microdilution row: doubling-dilution wells read left to right
+   PICTURE large row of wells coloured S / I / R with the entered MIC well ringed
+   COLOUR white plate, ink #0b1020, cobalt #1240e0 strip, S green, I amber, R red
+   TYPE Space Grotesk 600 + Inter
+   LAYOUT laptop: controls panel left, verdict + wells right; phone: title, wells, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b1020,#e8ecf8);--mute:light-dark(#4a5268,#a3abc2);--line:light-dark(#d9deea,#283049);--zone:light-dark(#eef2ff,#141a2e);--co:light-dark(#1240e0,#7d9bff);--S:light-dark(#13804a,#4fd08a);--I:light-dark(#b97800,#f2b640);--R:light-dark(#c42d26,#ff6f66);--Sb:light-dark(#dff3e7,#123524);--Ib:light-dark(#fbefd4,#3a2c0c);--Rb:light-dark(#fbe0de,#3f1614);--Nb:light-dark(#eceef3,#1d2236)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--co);color:#fff;padding-block:18px}
+:root[data-theme=dark] header{color:#0a0d18}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) header{color:#0a0d18}}
+header .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+h1{font:600 clamp(30px,4vw,40px)/1.05 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0}
+header p{margin:0;font-size:14px;opacity:.9}
+main{padding-block:24px 48px}
+.grid{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.grid{grid-template-columns:minmax(0,320px) minmax(0,1fr)}}
+.panel{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:18px}
+label{display:block;font-weight:600;font-size:14px;margin:0 0 6px}
+.f{margin-bottom:16px}
+input,select{font:16px Inter,system-ui,sans-serif;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--co);outline-offset:1px}
+.mic{display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;gap:6px;align-items:center}
+.mic button{height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+.mic button:hover{border-color:var(--co)}
+.mic span{font-size:14px;color:var(--mute)}
+.hint{font-size:13px;color:var(--mute);margin-top:6px}
+.err{color:var(--R)}
+.verdict{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-bottom:14px}
+.badge{font:600 clamp(40px,6vw,64px)/1 "Space Grotesk",sans-serif;width:1.5em;height:1.5em;display:grid;place-items:center;border-radius:12px;color:#fff}
+.vt h2{font:600 22px/1.2 "Space Grotesk",sans-serif;margin:0 0 4px}
+.vt p{margin:0;color:var(--mute);font-size:15px}
+.wells{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin:6px 0 4px}
+.well{aspect-ratio:1;border-radius:50%;border:2px solid transparent;display:grid;place-items:center;cursor:pointer;padding:0;font:500 11px Inter,sans-serif;color:var(--ink);max-width:64px;width:100%;justify-self:center}
+.well.cur{outline:3px solid var(--ink);outline-offset:2px}
+.wl{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;font-size:12px;color:var(--mute);text-align:center;font-variant-numeric:tabular-nums}
+.big .well{font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px}
+.flag{border-left:4px solid var(--R);background:var(--Rb);padding:10px 14px;border-radius:6px;margin:14px 0;font-size:15px}
+.rows{margin-top:28px}
+.rows h3{font:600 20px/1.2 "Space Grotesk",sans-serif;margin:0 0 4px}
+.rows>p{margin:0 0 12px;color:var(--mute);font-size:14px}
+.row{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:700px){.row{grid-template-columns:minmax(0,260px) minmax(0,1fr)}}
+.rh{display:flex;gap:10px;align-items:flex-start}
+.mini{font:600 15px/1 "Space Grotesk",sans-serif;min-width:34px;height:34px;padding:0 6px;border-radius:8px;display:grid;place-items:center;color:#fff;flex:none}
+.rh b{display:block;font-size:15px}
+.rh small{display:block;color:var(--mute);font-size:13px}
+.bpv{font-variant-numeric:tabular-nums;white-space:nowrap}
+.top{font-size:12px;font-weight:600;color:var(--co)}
+details{font-size:14px;color:var(--mute);margin-top:6px}
+details ul{margin:6px 0 0;padding-left:18px}
+details li{margin-bottom:4px;overflow-wrap:anywhere}
+summary{cursor:pointer;color:var(--ink)}
+footer{border-top:1px solid var(--line);padding-block:18px 32px;font-size:13px;color:var(--mute)}
+footer a,.vt a{color:var(--co)}
+.load{padding:40px 0;color:var(--mute)}
+.combo{position:relative}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;margin:0;padding:4px;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;max-height:320px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+.sugg li{padding:9px 10px;border-radius:6px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.sugg li{flex-wrap:wrap}
+.sugg li small{color:var(--mute);font-size:13px;margin-left:auto}
+.sugg li.on{background:var(--zone);outline:1px solid var(--co)}
+.sugg li.dis{cursor:default;color:var(--mute)}
+.sugg .sec{font-size:12px;color:var(--mute);padding:6px 10px 2px;cursor:default}
+</style>
+</head>
+<body>
+
+<header class="band"><div class="wrap"><h1>Breakpoint Finder</h1><p>EUCAST clinical breakpoints v16.1 (2026), MIC only. For reference and teaching; not a substitute for your laboratory's report.</p></div></header>
+<main class="band"><div class="wrap">
+<div class="flag" style="margin:0 0 20px;border-color:var(--co);background:var(--zone)"><b>Cross-check before acting.</b> This tool has not been validated for clinical use. Always confirm results against the current <a href="https://eucast.org/clinical_breakpoints/" style="color:var(--co)">EUCAST breakpoint tables</a> and your laboratory's report, and discuss with microbiology or infection specialists where it matters.</div>
+<div class="grid">
+<form class="panel" id="form" autocomplete="off">
+<div class="f"><label for="org">Organism</label><div class="combo"><input id="org" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="orgsug" placeholder="e.g. E coli, S aureus, MRSA, GBS"><ul class="sugg" id="orgsug" role="listbox" hidden></ul></div><div class="hint" id="orghint"></div></div>
+<div class="f"><label for="ab">Antimicrobial</label><div class="combo"><input id="ab" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="absug" placeholder="e.g. cipro, tazocin, co-amoxiclav"><ul class="sugg" id="absug" role="listbox" hidden></ul></div><div class="hint" id="abhint"></div></div>
+<div class="f"><label for="mic">MIC</label><div class="mic"><button type="button" id="half" aria-label="Halve MIC">÷2</button><input id="mic" inputmode="decimal" value="0.5"><button type="button" id="dbl" aria-label="Double MIC">×2</button><span>mg/L</span></div><div class="hint">Or tap a well. Values like ≤0.25 or &gt;8 are accepted.</div></div>
+<div class="hint" id="lin"></div>
+</form>
+<section id="out" aria-live="polite"><div class="load" id="loading">Loading breakpoint tables…</div></section>
+</div>
+</div></main>
+<footer class="band"><div class="wrap">
+Data: EUCAST Clinical Breakpoint Tables v16.1 and Antifungal Clinical Breakpoint Table v12.1 (as structured in the open-source AMR package for R), and EUCAST Expected Resistant Phenotypes v1.2. S: MIC ≤ S breakpoint. I (susceptible, increased exposure): between. R: MIC &gt; R breakpoint. EUCAST expert rules (inferring one result from another) and dosing are not applied. This is an independent tool, not produced or endorsed by EUCAST. Always check the <a href="https://eucast.org/clinical_breakpoints/">current EUCAST tables</a> (<a href="https://www.eucast.org/fileadmin/eucast/pdf/breakpoints/v_16.1_Breakpoint_Tables.pdf">v16.1 PDF</a>) and your laboratory's report.
+</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DIL=[0.001,0.002,0.004,0.008,0.016,0.032,0.064,0.125,0.25,0.5,1,2,4,8,16,32,64,128,256,512];
+const fmt=v=>v==null?"–":Math.abs(v-0.064)<1e-9?"0.06":Math.abs(v-0.032)<1e-9?"0.03":(+v.toPrecision(3)).toString();
+let BP=[],ORGS=[],META=null,byName=new Map(),cur=null,curAb=null,ABS=[];
+const lvl=k=>Math.round(k*2)/2;
+const blocking=r=>r.S==null&&r.R==null;
+function interp(r,m){
+  if(blocking(r))return"N";
+  if(r.S!=null&&r.S<=0.001){if(r.R!=null&&m<=r.R)return"I";return"R"}
+  if(r.S!=null&&m<=r.S)return"S";
+  if(r.R==null)return"X";
+  return m>r.R?"R":"I";
+}
+const LAB={S:"Susceptible",I:"Susceptible, increased exposure",R:"Resistant",N:"No breakpoint",X:"Not S (no R breakpoint)"};
+const COL={S:"var(--S)",I:"var(--I)",R:"var(--R)",N:"var(--mute)",X:"var(--R)"};
+const BG={S:"var(--Sb)",I:"var(--Ib)",R:"var(--Rb)",N:"var(--Nb)",X:"var(--Rb)"};
+function siteLabel(r){let s=r.s||"General";if(r.u&&!/urinary/i.test(s))s+=" (UTI)";return s}
+function noteList(r){if(r.n==null)return[];return META.notes[r.n].split(" | ").map(x=>x.trim()).filter(Boolean)}
+function reason(r){const n=r.n==null?"":META.notes[r.n];const m=n.match(/^\[No breakpoint\]\s*([^|]*)/);return m?m[1].trim():"No breakpoint listed"}
+function rowsFor(o,ab){
+  const set=new Set(o.l);
+  return BP.filter(r=>r.a===ab&&set.has(r.m)).sort((a,b)=>a.k-b.k||(a.s?1:0)-(b.s?1:0));
+}
+function primary(rows){
+  const gen=rows.filter(r=>!r.s&&!r.u);
+  const pool=gen.length?gen:rows;
+  return pool.reduce((a,b)=>b.k<a.k?b:a,pool[0]);
+}
+function range(r,m){
+  let lo=0.001,hi=512;
+  const ref=[r&&r.S,r&&r.R,m].filter(v=>v!=null&&v>0.001);
+  if(ref.length){lo=Math.min(...ref)/16;hi=Math.max(...ref)*16}
+  let d=DIL.filter(v=>v>=lo*0.99&&v<=hi*1.01);
+  while(d.length>12){if(Math.abs(Math.log2(d[0]/(m||1)))>Math.abs(Math.log2(d[d.length-1]/(m||1))))d.shift();else d.pop()}
+  return d;
+}
+function wells(r,m,big){
+  const d=range(r,m);
+  const near=d.reduce((a,b)=>Math.abs(Math.log2(b/m))<Math.abs(Math.log2(a/m))?b:a,d[0]);
+  const exact=d.some(v=>Math.abs(v-m)/m<0.08);
+  const w=d.map(v=>{const c=interp(r,v);const on=exact&&v===near;return`<button type="button" class="well${on?" cur":""}" data-v="${v}" style="background:${BG[c]};border-color:${COL[c]}" aria-label="${fmt(v)} mg/L, ${LAB[c]}" title="${fmt(v)} mg/L: ${LAB[c]}">${big?c==="N"?"":c==="X"?"R":c:""}</button>`}).join("");
+  const l=d.map(v=>`<span>${fmt(v)}</span>`).join("");
+  return`<div class="${big?"big":""}"><div class="wells">${w}</div><div class="wl">${l}</div></div>`;
+}
+function bpText(r){
+  if(blocking(r))return esc(reason(r));
+  const s=r.S!=null&&r.S<=0.001?"no S category":`S ≤ ${fmt(r.S)}`;
+  return`<span class="bpv">${esc(s)}</span>, <span class="bpv">R &gt; ${fmt(r.R)}</span> mg/L`;
+}
+function render(){
+  const out=$("out");
+  const o=cur, ab=curAb, pm=parseMic($("mic").value), m=pm.m, op=pm.op;
+  if(!o){out.innerHTML=`<div class="panel">Choose an organism from the list to see its breakpoints.</div>`;return}
+  if(!ABS.length){out.innerHTML=`<div class="panel">No EUCAST MIC breakpoints are listed for this organism.</div>`;return}
+  if(!ab){out.innerHTML=`<div class="panel">Choose an antimicrobial. ${ABS.length} have EUCAST MIC breakpoints for ${esc(o.n)}.</div>`;return}
+  const rows=rowsFor(o,ab);
+  const valid=isFinite(m)&&m>0;
+  const p=primary(rows);
+  const abn=META.abs[ab]||ab;
+  const intr=o.l.concat([o.m]).some(x=>(META.intr[x]||[]).includes(ab));
+  const raw=valid?interp(p,m):"N";
+  const cap=valid&&op&&!blocking(p)&&!((op==="le"&&raw==="S")||(op==="gt"&&raw==="R"));
+  const c=intr?"R":raw;
+  let h="";
+  if(intr)h+=`<div class="flag"><b>Expected resistant phenotype.</b> EUCAST lists ${esc(o.n)} as intrinsically resistant to ${esc(abn)}, so it is shown as R whatever the MIC.${valid&&raw!=="R"&&raw!=="N"?` The breakpoint alone would give ${esc(raw)}; a susceptible MIC suggests checking the identification or test.`:""}</div>`;
+  h+=`<div class="verdict"><div class="badge" style="background:${valid||intr?COL[c]:"var(--mute)"}">${valid||intr?(c==="N"?"–":c==="X"?"R":c):"?"}</div><div class="vt"><h2>${intr?"Resistant (expected phenotype)":valid?esc(LAB[c]):"Enter an MIC"}</h2><p>${esc(o.n)}, ${esc(abn)}${valid?`, MIC ${op==="le"?"≤ ":op==="gt"?"&gt; ":""}${esc(fmt(op==="gt"?pm.x:m))} mg/L`:""}</p><p>${bpText(p)} · ${esc(p.t)}${p.s||p.u?" · "+esc(siteLabel(p)):""}</p></div></div>`;
+  if(cap&&!intr)h+=`<div class="flag" style="border-color:var(--I);background:var(--Ib)"><b>Off-scale value.</b> ${op==="le"?"The true MIC is at or below this value, so the category could be more susceptible than shown.":"The true MIC is above this value; it is shown at the next dilution up, and could be higher."}</div>`;
+  if(valid&&!blocking(p))h+=wells(p,m,true);
+  h+=`<div class="legend"><span><i style="background:var(--S)"></i>S</span><span><i style="background:var(--I)"></i>I, susceptible at increased exposure</span><span><i style="background:var(--R)"></i>R</span><span>Wells are doubling dilutions in mg/L</span></div>`;
+  h+=`<div class="rows"><h3>All EUCAST rows that apply (${rows.length})</h3><p>Most specific first. The first general row is used above; check site-specific rows and footnotes.</p>`;
+  h+=rows.map(r=>{const rc=valid?interp(r,m):"N";const notes=noteList(r).filter(x=>!/^\[No breakpoint\]/.test(x));return`<div class="row"><div class="rh"><div class="mini" style="background:${COL[rc]}">${rc==="N"?"–":rc==="X"?"R":rc}</div><div>${r===p?`<span class="top">Used above</span>`:""}<b>${esc(siteLabel(r))}</b><small>${esc(META.names[r.m]||r.m)} · ${esc(r.t)} · ${esc(r.f)}</small><small>${bpText(r)}</small></div></div><div>${valid&&!blocking(r)?wells(r,m,false):""}${notes.length?`<details><summary>Footnotes (${notes.length})</summary><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul></details>`:""}</div></div>`}).join("");
+  h+=`</div>`;
+  out.innerHTML=h;
+  $("lin").textContent="Breakpoint groups used: "+o.l.map(x=>META.names[x]||x).join(", ");
+}
+const norm=s=>String(s||"").toLowerCase().replace(/[.,]/g," ").replace(/\s+/g," ").trim();
+const ALIAS={"vre":"Enterococcus faecium","mrse":"Staphylococcus epidermidis","staph epi":"Staphylococcus epidermidis","coag neg staph":"Coagulase-negative Staphylococcus (CoNS)","coagulase negative staph":"Coagulase-negative Staphylococcus (CoNS)","gcs":"Streptococcus Group C","ggs":"Streptococcus Group G","group a":"Streptococcus pyogenes","group b":"Streptococcus agalactiae","group c":"Streptococcus Group C","group g":"Streptococcus Group G","strep milleri":"Streptococcus anginosus","milleri":"Streptococcus anginosus","strep viridans":"Viridans Group Streptococcus (VGS)","hib":"Haemophilus influenzae","h influenzae":"Haemophilus influenzae","cdiff":"Clostridioides difficile","c difficile":"Clostridioides difficile","b frag":"Bacteroides fragilis","bfrag":"Bacteroides fragilis","coliform":"Enterobacterales","enterobacterales":"Enterobacterales","esbl":"Enterobacterales","cpe":"Enterobacterales","cre":"Enterobacterales","crab":"Acinetobacter baumannii","s maltophilia":"Stenotrophomonas maltophilia","morganella":"Morganella morganii","citrobacter":"Citrobacter","mrsa":"Staphylococcus aureus","mssa":"Staphylococcus aureus","staph aureus":"Staphylococcus aureus","gas":"Streptococcus pyogenes","group a strep":"Streptococcus pyogenes","gbs":"Streptococcus agalactiae","group b strep":"Streptococcus agalactiae","cons":"Coagulase-negative Staphylococcus (CoNS)","vgs":"Viridans Group Streptococcus (VGS)","viridans":"Viridans Group Streptococcus (VGS)","pneumococcus":"Streptococcus pneumoniae","pseudomonas":"Pseudomonas aeruginosa","psa":"Pseudomonas aeruginosa","ecoli":"Escherichia coli","kleb":"Klebsiella pneumoniae","klebsiella":"Klebsiella pneumoniae","h flu":"Haemophilus influenzae","haemophilus":"Haemophilus influenzae","gc":"Neisseria gonorrhoeae","gonococcus":"Neisseria gonorrhoeae","meningococcus":"Neisseria meningitidis","enterococcus":"Enterococcus","steno":"Stenotrophomonas maltophilia","acinetobacter":"Acinetobacter","c diff":"Clostridioides difficile","candida glabrata":"Nakaseomyces glabratus","c glabrata":"Nakaseomyces glabratus","candida auris":"Candidozyma auris","c auris":"Candidozyma auris","candida krusei":"Pichia kudriavzevii","c krusei":"Pichia kudriavzevii","aspergillus":"Aspergillus fumigatus","listeria":"Listeria monocytogenes","moraxella":"Moraxella catarrhalis","salmonella":"Salmonella","proteus":"Proteus mirabilis","serratia":"Serratia","enterobacter":"Enterobacter"};
+const KEY=new Map();
+function indexOrgs(){
+  ORGS.forEach(x=>{const n=norm(x.n);KEY.set(n,x);const p=n.split(" ");if(p.length>=2&&/^[a-z]/.test(p[0])){const k=p[0][0]+" "+p.slice(1).join(" ");if(!KEY.has(k))KEY.set(k,x);if(!KEY.has(p[0][0]+p.slice(1).join(" ")))KEY.set(p[0][0]+p.slice(1).join(" "),x)}});
+  for(const[a,n]of Object.entries(ALIAS)){const o=byName.get(n.toLowerCase());if(o)KEY.set(a,o)}
+}
+function findOrg(q,loose){
+  const n=norm(q);if(!n)return null;
+  if(KEY.has(n))return KEY.get(n);
+  if(!loose||n.length<3)return null;
+  const toks=n.split(" ");
+  const hits=ORGS.filter(x=>{const w=norm(x.n).split(" ");return toks.every((t,i)=>w.some(v=>v.startsWith(t))||(i===0&&t.length===1&&w[0][0]===t))});
+  if(!hits.length)return null;
+  return hits.sort((a,b)=>a.n.length-b.n.length)[0];
+}
+function setOrg(name,keepAb,loose=true,rewrite=true){
+  const o=findOrg(name,loose);
+  if(!o){$("orghint").textContent=name?"Not found. Try the full name or pick from the list.":"";$("orghint").className="hint"+(name?" err":"");cur=null;ABS=[];render();return}
+  if(rewrite&&$("org").value!==o.n)$("org").value=o.n;if(norm(o.n)!==norm(name)){$("orghint").textContent="Matched: "+o.n;$("orghint").className="hint"}else{$("orghint").textContent="";$("orghint").className="hint"}
+  cur=o;
+  const set=new Set(o.l);const abs=[...new Set(BP.filter(r=>set.has(r.m)).map(r=>r.a))].sort((a,b)=>(META.abs[a]||a).localeCompare(META.abs[b]||b));
+  ABS=abs;
+  if(keepAb&&abs.includes(keepAb)){curAb=keepAb;$("ab").value=META.abs[keepAb]||keepAb;abHint("")}
+  else if($("ab").value)setAb($("ab").value,true,false);
+  else{curAb=null;abHint("")}
+  if(!curAb){$("ab").value="";$("ab").dataset.picked=""}
+  render();
+}
+function parseMic(v){
+  let t=String(v||"").trim().replace(/\s+/g,"").replace(",",".").replace("\u2264","<=").replace("\u2265",">=");
+  let op=null;const mo=t.match(/^(<=|<|>=|>|=)?(.*)$/);if(mo[1]==="<="||mo[1]==="<")op="le";else if(mo[1]===">")op="gt";
+  const x=parseFloat(mo[2]);if(!(x>0)||!isFinite(x))return{m:NaN,op};
+  if(op==="gt"){const nx=DIL.find(d=>d>x*1.04);return{m:nx||x*2,op,x}}
+  return{m:x,op,x};
+}
+const AB_ALIAS={"tazocin":"TZP","augmentin":"AMC","bactrim":"SXT","septrin":"SXT","timentin":"TCC","meronem":"MEM","invanz":"ETP","targocid":"TEC","zinacef":"CXM","rocephin":"CRO","fortum":"CAZ","zyvox":"LNZ","cubicin":"DAP","tygacil":"TGC","doxycycline":"DOX","co-amoxiclav":"AMC","coamoxiclav":"AMC","co-amox":"AMC","coamox":"AMC","amox clav":"AMC","pip taz":"TZP","pip-taz":"TZP","piptaz":"TZP","pip tazo":"TZP","co-trimoxazole":"SXT","cotrimoxazole":"SXT","septrin":"SXT","tmp-smx":"SXT","fluclox":"FLC","amox":"AMX","amoxil":"AMX","cipro":"CIP","levo":"LVX","moxi":"MFX","mero":"MEM","imi":"IPM","erta":"ETP","gent":"GEN","genta":"GEN","tobra":"TOB","ami":"AMK","amik":"AMK","vanc":"VAN","vanco":"VAN","teic":"TEC","ceftriax":"CRO","ceftaz":"CAZ","cefurox":"CXM","cefotax":"CTX","cefepime":"FEP","clinda":"CLI","doxy":"DOX","nitro":"NIT","trimeth":"TMP","fosfo":"FOS","linezolid":"LNZ","dapto":"DAP","ampho":"AMB","ambisome":"AMB","flucon":"FLU","vori":"VOR","posa":"POS","itra":"ITR","caspo":"CAS","anidula":"ANI","mica":"MIF","pen":"PEN","benpen":"PEN","pen v":"PHN","eryth":"ERY","clari":"CLR","azithro":"AZM","rif":"RIF","fusidic":"FUS","colistin":"COL","tige":"TGC","temo":"TEM","mecillinam":"MEC","pivmecillinam":"MEC","caz-avi":"CZA","ceftaz-avi":"CZA","avycaz":"CZA","zavicefta":"CZA","ceftol-taz":"CZT","zerbaxa":"CZT","cefid":"FDC","fetcroja":"FDC"};
+const ABKEY=new Map();
+const anorm=s=>norm(String(s||"").replace(/[\/-]/g," "));
+function indexAbs(){
+  for(const[c,n]of Object.entries(META.abs)){ABKEY.set(anorm(n),c);ABKEY.set(norm(n),c)}
+  for(const[c,l]of Object.entries(META.syn||{}))for(const x of l){const k=anorm(x);if(k&&!ABKEY.has(k))ABKEY.set(k,c)}
+  for(const[a,c]of Object.entries(AB_ALIAS))if(META.abs[c]){ABKEY.set(anorm(a),c);ABKEY.set(norm(a),c)}
+}
+function findAb(q,loose){
+  const n=anorm(q);if(!n)return null;
+  const direct=ABKEY.get(n)||ABKEY.get(norm(q));if(direct)return direct;
+  if(!loose||n.length<2)return null;
+  const toks=n.split(" ");
+  const hits=ABS.filter(c=>{const w=anorm(META.abs[c]||c).split(" ");return toks.every(t=>w.some(v=>v.startsWith(t)))});
+  if(!hits.length)return null;
+  return hits.sort((a,b)=>(META.abs[a]||a).length-(META.abs[b]||b).length)[0];
+}
+function abHint(t,err){$("abhint").textContent=t;$("abhint").className="hint"+(err?" err":"")}
+function setAb(q,loose=true,rewrite=true){
+  const c=findAb(q,loose);
+  if(!c){curAb=null;abHint(q?"Not found. Try another name or pick from the list.":"",!!q);render();return}
+  if(cur&&!ABS.includes(c)){curAb=null;abHint(`EUCAST gives no MIC breakpoint for ${META.abs[c]||c} in ${cur.n}.`,true);render();return}
+  curAb=c;const nm=META.abs[c]||c;
+  if(rewrite&&$("ab").value!==nm)$("ab").value=nm;
+  abHint(anorm(nm)!==anorm(q)?"Matched: "+nm:"");
+  render();
+}
+function step(f){const m=parseMic($("mic").value).m;if(!(m>0))return;let i=DIL.findIndex(v=>Math.abs(v-m)/m<0.08);if(i<0)i=DIL.reduce((bi,v,j)=>Math.abs(Math.log2(v/m))<Math.abs(Math.log2(DIL[bi]/m))?j:bi,0);i=Math.max(0,Math.min(DIL.length-1,i+f));$("mic").value=fmt(DIL[i]);render()}
+const COMMON=["Escherichia coli","Klebsiella pneumoniae","Pseudomonas aeruginosa","Staphylococcus aureus","Coagulase-negative Staphylococcus (CoNS)","Enterococcus faecalis","Enterococcus faecium","Streptococcus pneumoniae","Streptococcus pyogenes","Streptococcus agalactiae","Viridans Group Streptococcus (VGS)","Haemophilus influenzae","Proteus mirabilis","Enterobacter","Acinetobacter","Stenotrophomonas maltophilia","Neisseria gonorrhoeae","Neisseria meningitidis","Candida albicans","Nakaseomyces glabratus"];
+const EXTRA=["Acinetobacter baumannii", "Serratia marcescens", "Enterobacter cloacae", "Klebsiella oxytoca", "Klebsiella aerogenes", "Citrobacter freundii", "Citrobacter koseri", "Morganella morganii", "Bacteroides fragilis", "Aspergillus fumigatus", "Staphylococcus epidermidis", "Staphylococcus lugdunensis", "Staphylococcus saprophyticus", "Streptococcus anginosus", "Salmonella enterica", "Clostridioides difficile", "Clostridium perfringens", "Moraxella catarrhalis", "Listeria monocytogenes", "Candida parapsilosis", "Candidozyma auris", "Pichia kudriavzevii", "Candida tropicalis"];
+function orgSub(o){return o.r==="genus"?"other species in genus":o.r==="order"?"order":o.r==="family"?"family":o.r==="species group"?"group":COMMON.includes(o.n)?"common":""}
+function orgItems(q){
+  const n=norm(q);
+  if(!n)return COMMON.map(x=>byName.get(x.toLowerCase())).filter(Boolean).map(o=>({label:o.n,o,sub:orgSub(o)}));
+  const out=[];const seen=new Set();const add=(o,sub)=>{if(o&&!seen.has(o)){seen.add(o);out.push({label:o.n,o,sub})}};
+  const k=KEY.get(n);if(k)add(k,norm(k.n)===n?"":"matches “"+q.trim()+"”");
+  const toks=n.split(" ");
+  const hits=ORGS.filter(x=>{const w=norm(x.n).split(" ");return toks.every((t,i)=>w.some(v=>v.startsWith(t))||(i===0&&t.length===1&&w[0][0]===t))});
+  const score=o=>(COMMON.includes(o.n)?0:EXTRA.includes(o.n)?0.5:o.e?1:o.p<=1?2:3);
+  hits.sort((a,b)=>score(a)-score(b)||(norm(b.n).startsWith(n)-norm(a.n).startsWith(n))||a.n.localeCompare(b.n)).slice(0,40).forEach(o=>add(o,orgSub(o)));
+  return out;
+}
+function abItems(q){
+  const n=anorm(q);const list=[];
+  if(!cur)return[];
+  if(!n)return ABS.map(c=>({label:META.abs[c]||c,c})).sort((a,b)=>a.label.localeCompare(b.label));
+  const direct=ABKEY.get(n);
+  for(const c of ABS){
+    const nm=anorm(META.abs[c]||c);let sc=99,sub="";
+    if(direct===c){sc=0;if(nm!==n)sub="matches “"+q.trim()+"”"}
+    if(nm.startsWith(n))sc=Math.min(sc,1);
+    const toks=n.split(" ");if(toks.every(t=>nm.split(" ").some(v=>v.startsWith(t))))sc=Math.min(sc,2);
+    if(sc>1){const al=Object.keys(AB_ALIAS).find(a=>AB_ALIAS[a]===c&&anorm(a).startsWith(n));if(al){sc=1;if(!sub)sub=al}}
+    if(sc>4&&n.length>=3&&nm.includes(n))sc=4;
+    if(sc<99)list.push({label:META.abs[c]||c,c,sub,sc});
+  }
+  if(!list.length&&n.length>=4)for(const c of ABS){const sy=(META.syn[c]||[]).find(x=>anorm(x).startsWith(n));if(sy)list.push({label:META.abs[c]||c,c,sub:"brand or other name: "+sy,sc:5})}
+  list.sort((a,b)=>a.sc-b.sc||a.label.localeCompare(b.label));
+  if(direct&&!ABS.includes(direct))list.unshift({label:META.abs[direct]||direct,dis:true,sub:"no EUCAST MIC breakpoint for this organism"});
+  return list;
+}
+function combo(inp,ul,items,pick){
+  let list=[],hi=0,tm=null;
+  const close=()=>{clearTimeout(tm);ul.hidden=true;inp.setAttribute("aria-expanded","false")};
+  const draw=()=>{if(!list.length){ul.innerHTML="";close();if(inp.value.trim())hintFor(inp,"No match. Try another name.");return}hintFor(inp,"");
+    ul.innerHTML=list.map((it,i)=>`<li role="option" data-i="${i}" class="${i===hi?"on":""}${it.dis?" dis":""}"><span>${esc(it.label)}</span>${it.sub?`<small>${esc(it.sub)}</small>`:""}</li>`).join("");
+    ul.hidden=false;inp.setAttribute("aria-expanded","true");const on=ul.children[hi];if(on)on.scrollIntoView({block:"nearest"})};
+  const first=()=>{const i=list.findIndex(x=>!x.dis);return i<0?0:i};
+  const show=q=>{list=items(q);hi=first();draw()};
+  const choose=it=>{if(!it||it.dis)return;pick(it);close();inp.blur()};
+  inp.addEventListener("focus",()=>{clearTimeout(tm);try{inp.select()}catch(e){}show("")});
+  inp.addEventListener("click",()=>{if(ul.hidden)show(inp.value===inp.dataset.picked?"":inp.value)});
+  inp.addEventListener("input",()=>show(inp.value));
+  inp.addEventListener("keydown",e=>{
+    if(e.key==="ArrowDown"){e.preventDefault();if(ul.hidden)show(inp.value);else{hi=Math.min(list.length-1,hi+1);draw()}}
+    else if(e.key==="ArrowUp"){e.preventDefault();hi=Math.max(0,hi-1);draw()}
+    else if(e.key==="Enter"){e.preventDefault();if(!ul.hidden&&list[hi])choose(list[hi]);else show(inp.value)}
+    else if(e.key==="Escape"){close()}
+    else if(e.key==="Tab"&&!ul.hidden&&inp.value&&inp.value!==inp.dataset.picked&&list[hi]&&!list[hi].dis){pick(list[hi]);close()}
+  });
+  ul.addEventListener("mousedown",e=>{const li=e.target.closest("li");if(!li)return;e.preventDefault();choose(list[+li.dataset.i])});
+  inp.addEventListener("blur",()=>{tm=setTimeout(()=>{ul.hidden=true;inp.setAttribute("aria-expanded","false");if(inp.value!==inp.dataset.picked)restore(inp)},150)});
+}
+function hintFor(inp,t){const h=$(inp.id==="org"?"orghint":"abhint");h.textContent=t;h.className="hint"+(t?" err":"")}
+function restore(inp){hintFor(inp,"");if(inp.id==="org"){if(cur)inp.value=cur.n;inp.dataset.picked=inp.value}else{if(curAb)inp.value=META.abs[curAb]||curAb;else if(inp.value)abHint("Pick an antimicrobial from the list.",true);inp.dataset.picked=inp.value}}
+combo($("org"),$("orgsug"),orgItems,it=>{setOrg(it.o.n);$("org").dataset.picked=$("org").value;if(!curAb)setTimeout(()=>$("ab").focus(),0)});
+combo($("ab"),$("absug"),abItems,it=>{setAb(it.label);$("ab").dataset.picked=$("ab").value});
+$("mic").addEventListener("input",render);
+$("half").addEventListener("click",()=>step(-1));
+$("dbl").addEventListener("click",()=>step(1));
+$("out").addEventListener("click",e=>{const w=e.target.closest(".well");if(w){$("mic").value=fmt(+w.dataset.v);render()}});
+$("form").addEventListener("submit",e=>e.preventDefault());
+Promise.all(["bp.json","orgs.json","meta.json"].map(f=>fetch(f).then(r=>{if(!r.ok)throw new Error(f);return r.json()}))).then(([b,o,m])=>{
+  BP=b;ORGS=o.sort((x,y)=>x.n.localeCompare(y.n));META=m;
+  ORGS.forEach(x=>byName.set(x.n.toLowerCase(),x));indexOrgs();indexAbs();
+  $("org").value="Escherichia coli";setOrg("Escherichia coli","CIP");$("org").dataset.picked=$("org").value;$("ab").dataset.picked=$("ab").value;
+}).catch(err=>{$("out").innerHTML=`<div class="panel err">Could not load the breakpoint data (${esc(err.message)}). Try reloading.</div>`});
+}
+</script>
+
+</body>
+</html>
