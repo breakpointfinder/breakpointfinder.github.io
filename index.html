@@ -92,7 +92,12 @@ summary{cursor:pointer}
 details.inl{display:inline}
 details.inl summary{display:inline;color:var(--co);font-size:13px}
 details.inl[open]{display:block;font-size:13px;color:var(--mute);margin-top:4px}
-.allrows{margin-top:18px;border-top:1px solid var(--line);padding-top:10px}
+.allrows{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.moredetail{margin-top:18px;border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.moredetail>summary{font:600 17px "Space Grotesk",Inter,sans-serif}
+.moredetail>summary small{font:400 13px Inter,sans-serif;color:var(--mute);margin-left:6px}
+.moredetail .pnotes{margin-top:12px}
+.ncount{font:600 12px Inter,sans-serif;background:var(--co);color:#fff;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:2px}
 .allrows>summary{font:600 16px "Space Grotesk",Inter,sans-serif}
 .pnotes>summary{font-size:15px}
 .more-l{color:var(--mute);font-weight:400}
@@ -269,7 +274,7 @@ function render(){
   if(intr)h+=`<div class="flag"><b>Expected resistant phenotype.</b> EUCAST lists ${esc(o.n)} as expected to be resistant to ${esc(abn)}, so it is shown as R whatever the MIC${valid?"; the MIC scale is hidden because the breakpoint alone could look susceptible. A susceptible-looking MIC suggests checking the identification or the test":""}.${amg?" For aminoglycosides in enterococci and streptococci this is low-level resistance; high-level aminoglycoside resistance (relevant to synergy) is assessed separately in the EUCAST tables.":""}</div>`;
   if(!rows.length){
     h+=`<div class="verdict"><div class="badge" style="background:var(--mute)">–</div><div class="vt"><h2>No EUCAST clinical breakpoint</h2><p>${esc(o.n)}, ${esc(abn)}${micTxt?", "+micTxt:""}</p></div></div><div class="hint">EUCAST: PK/PD cut-offs “should never be used when clinical breakpoints are lacking”. See EUCAST's guidance document “When there are no breakpoints”.</div>`;
-    h+=extras(o,ab,null,valid,m,op,pm,"N",abn,[]);out.innerHTML=h;$("lin").textContent="";return;
+    h+=extras(o,ab,null,valid,m,op,pm,"N",abn,[],"act");const dd=extras(o,ab,null,valid,m,op,pm,"N",abn,[],"det");if(dd)h+=`<details class="moredetail"><summary>More detail</summary>${dd}</details>`;out.innerHTML=h;$("lin").textContent="";return;
   }
   const pk=pick(rows);
   let main=[],c="N";
@@ -295,10 +300,15 @@ function render(){
   }
   // footnotes of the main row(s)
   const notes=[...new Set(main.filter(r=>pk.mode==="one"||!noBp(r)).flatMap(r=>noteList(r).filter(x=>!/^\[No breakpoint\]/.test(x)&&!/^\[\( \)\]/.test(x))))];
-  if(notes.length)h+=`<details class="pnotes"${notes.length<=2?" open":""}><summary><b>EUCAST notes</b> (${notes.length})</summary><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul></details>`;
-  h+=extras(o,ab,pk.mode==="one"?pk.row:null,valid,m,op,pm,c,abn,main);
+  const anyI=pk.mode==="one"?c==="I":valid&&!intr&&main.some(r=>interp(r,m)==="I");
+  if(anyI)h+=`<div class="hint"><b>I = susceptible, increased exposure:</b> EUCAST breakpoints assume the high dosage (see More detail → dosing).</div>`;
+  h+=extras(o,ab,pk.mode==="one"?pk.row:null,valid,m,op,pm,c,abn,main,"act");
+  let d="";
+  if(notes.length)d+=`<details class="pnotes" open><summary><b>EUCAST notes</b> (${notes.length})</summary><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul></details>`;
+  d+=extras(o,ab,pk.mode==="one"?pk.row:null,valid,m,op,pm,c,abn,main,"det");
   const other=rows.filter(r=>!main.includes(r));
-  h+=`<details class="allrows"><summary>All EUCAST rows for this organism and agent (${rows.length})</summary>${rows.map(r=>{const rc=valid?interp(r,m):"N";const nts=noteList(r).filter(x=>!/^\[No breakpoint\]/.test(x));return`<div class="row"><div class="rh"><div class="mini" style="background:${COL[rc]}">${BADGE[rc]}</div><div>${main.includes(r)?`<span class="top">Shown above</span>`:""}<b>${esc(siteLabel(r))}</b><small>${esc(META.names[r.m]||r.m)} · ${esc(r.t)} · ${esc(r.f)}</small><small>${bpText(r)}</small></div></div><div>${valid&&!noBp(r)?wells(r,m,false):""}${nts.length?`<details><summary>Footnotes (${nts.length})</summary><ul>${nts.map(n=>`<li>${esc(n)}</li>`).join("")}</ul></details>`:""}</div></div>`}).join("")}</details>`;
+  d+=`<details class="allrows"><summary>All EUCAST rows for this organism and agent (${rows.length})</summary>${rows.map(r=>{const rc=valid?interp(r,m):"N";const nts=noteList(r).filter(x=>!/^\[No breakpoint\]/.test(x));return`<div class="row"><div class="rh"><div class="mini" style="background:${COL[rc]}">${BADGE[rc]}</div><div>${main.includes(r)?`<span class="top">Shown above</span>`:""}<b>${esc(siteLabel(r))}</b><small>${esc(META.names[r.m]||r.m)} · ${esc(r.t)} · ${esc(r.f)}</small><small>${bpText(r)}</small></div></div><div>${valid&&!noBp(r)?wells(r,m,false):""}${nts.length?`<details><summary>Footnotes (${nts.length})</summary><ul>${nts.map(n=>`<li>${esc(n)}</li>`).join("")}</ul></details>`:""}</div></div>`}).join("")}</details>`;
+  h+=`<details class="moredetail"><summary>More detail ${notes.length?`<span class="ncount">${notes.length} EUCAST note${notes.length>1?"s":""}</span>`:""}<small>notes, ECOFF, dosing, rules, all EUCAST rows</small></summary>${d}</details>`;
   out.innerHTML=h;
   $("lin").textContent=o.l.length?"Breakpoint groups used: "+o.l.map(x=>META.names[x]||x).join(", "):"";
 }
@@ -323,12 +333,12 @@ function implications(o,ab,c,abn){
   const body=lead?`${lead}<details><summary>Rule-by-rule detail (${lines.length})</summary>${lines.join("")}</details>`:lines.length>3?`${lines.slice(0,3).join("")}<details><summary>${lines.length-3} more</summary>${lines.slice(3).join("")}</details>`:lines.join("");
   return`<div class="card infer"><h3>${esc(head)}</h3>${body}<p class="cav">Based on EUCAST table notes and expert rules (rule detail as encoded in the AMR package); check the EUCAST table notes.</p></div>`;
 }
-function extras(o,ab,p,valid,m,op,pm,c,abn,main){
-  const li=[];
+function extras(o,ab,p,valid,m,op,pm,c,abn,main,which){
+  const li=[],act=[];
   // ATU (one-mode main row only; multi rows show ATU inline)
   if(p&&p.atu){const av=parseFloat(p.atu);const inA=valid&&isFinite(av)&&Math.abs(m-av)/av<0.08&&op!=="gt";
-    li.push(inA?`<div class="flag warn"><b>In EUCAST's area of technical uncertainty (ATU ${esc(p.atu)} mg/L).</b> The category can change with small test variation; see the “Technical uncertainty” sheet of the EUCAST tables (e.g. repeat or confirm the test).</div>`:`<div class="xl">ATU for this breakpoint: ${esc(p.atu)} mg/L.</div>`)}
-  else if(!p&&main.some(r=>r.atu)&&valid){const hit=main.find(r=>r.atu&&Math.abs(m-parseFloat(r.atu))/parseFloat(r.atu)<0.08&&op!=="gt");if(hit)li.push(`<div class="flag warn"><b>In EUCAST's area of technical uncertainty</b> for ${esc(siteLabel(hit))} (ATU ${esc(hit.atu)} mg/L). See the “Technical uncertainty” sheet of the EUCAST tables.</div>`)}
+    (inA?act:li).push(inA?`<div class="flag warn"><b>In EUCAST's area of technical uncertainty (ATU ${esc(p.atu)} mg/L).</b> The category can change with small test variation; see the “Technical uncertainty” sheet of the EUCAST tables (e.g. repeat or confirm the test).</div>`:`<div class="xl">ATU for this breakpoint: ${esc(p.atu)} mg/L.</div>`)}
+  else if(!p&&main.some(r=>r.atu)&&valid){const hit=main.find(r=>r.atu&&Math.abs(m-parseFloat(r.atu))/parseFloat(r.atu)<0.08&&op!=="gt");if(hit)act.push(`<div class="flag warn"><b>In EUCAST's area of technical uncertainty</b> for ${esc(siteLabel(hit))} (ATU ${esc(hit.atu)} mg/L). See the “Technical uncertainty” sheet of the EUCAST tables.</div>`)}
   // ECOFF one-liner
   const e=main.some(r=>!noBp(r))||inferRules(o,ab).length?null:ecoffFor(o,ab);
   if(e){let v="",col="var(--mute)";if(valid){const wt=op==="gt"||op==="ge"?((op==="gt"?pm.x>=e.E:pm.x>e.E)?false:null):op==="le"?(m<=e.E?true:null):m<=e.E;
@@ -342,6 +352,7 @@ function extras(o,ab,p,valid,m,op,pm,c,abn,main){
   const seen=new Set();const rl=EXT.rules.filter(r=>orgMatch(r,o)&&(tokHas(r.tr,ab)||tokHas(r.tg,ab))).filter(r=>{const k=[r.tr,r.tv,r.tg,r.to].join("|");if(seen.has(k))return false;seen.add(k);return true});
   if(rl.length){
     li.push(`<details class="xl"><summary><b>EUCAST expert and inference rules</b> (${rl.length})</summary>${rl.map(ruleLine).join("")}<p class="cav">Shown for information, not applied. As encoded in the AMR package from EUCAST Expert Rules v3.3 and v16 table notes; not yet checked against the EUCAST documents.</p></details>`)}
+  if(which==="act")return act.join("");
   return li.length?`<div class="more">${li.join("")}</div>`:"";
 }
 const norm=s=>String(s||"").toLowerCase().replace(/[.,]/g," ").replace(/\s+/g," ").trim();
