@@ -36,7 +36,7 @@ label{display:block;font-weight:600;font-size:14px;margin:0 0 6px}
 .f{margin-bottom:16px}
 input,select{font:16px Inter,system-ui,sans-serif;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 input:focus,select:focus,button:focus-visible{outline:2px solid var(--co);outline-offset:1px}
-.mic{display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;gap:6px;align-items:center}
+.mic{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 .mic button{height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
 .mic button:hover{border-color:var(--co)}
 .mic span{font-size:14px;color:var(--mute)}
@@ -72,6 +72,9 @@ summary{cursor:pointer;color:var(--ink)}
 footer{border-top:1px solid var(--line);padding-block:18px 32px;font-size:13px;color:var(--mute)}
 footer a,.vt a{color:var(--co)}
 .load{padding:40px 0;color:var(--mute)}
+.switch{font:600 14px Inter,sans-serif;padding:8px 12px;border-radius:8px;border:1px solid var(--co);background:var(--bg);color:var(--co);cursor:pointer;margin:2px 6px 2px 0}
+.switch:hover{background:var(--co);color:#fff}
+.card.infer{border-color:var(--co);background:var(--zone);margin-bottom:12px}
 .flag.warn{border-color:var(--I);background:var(--Ib)}
 .ind{display:grid;gap:8px;margin:4px 0 10px}
 .indrow{display:grid!important;grid-template-columns:auto minmax(0,240px) minmax(0,1fr);gap:12px;align-items:center}
@@ -81,6 +84,8 @@ footer a,.vt a{color:var(--co)}
 .indrow{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .indrow small{display:block;color:var(--mute);font-size:13px}
 .indrow .warnt{color:var(--I)}
+.indrow .rnote{color:var(--ink);margin-top:4px;font-size:14px}
+.indrow.nb>div{grid-column:2/-1}
 .xl{font-size:15px;padding:8px 0;border-top:1px solid var(--line)}
 .xl:first-child{border-top:0}
 summary{cursor:pointer}
@@ -132,7 +137,7 @@ details.inl[open]{display:block;font-size:13px;color:var(--mute);margin-top:4px}
 <form class="panel" id="form" autocomplete="off">
 <div class="f"><label for="org">Organism</label><div class="combo"><input id="org" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="orgsug" placeholder="Type, e.g. E coli, S aureus, MRSA, GBS"><ul class="sugg" id="orgsug" role="listbox" hidden></ul></div><div class="hint" id="orghint"></div><div class="orginfo" id="orginfo"></div></div>
 <div class="f"><label for="ab">Antimicrobial</label><div class="combo"><input id="ab" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="absug" placeholder="Type, e.g. cipro, tazocin, co-amoxiclav"><ul class="sugg" id="absug" role="listbox" hidden></ul></div><div class="hint" id="abhint"></div></div>
-<div class="f"><label for="mic">MIC</label><div class="mic"><button type="button" id="half" aria-label="Halve MIC">÷2</button><input id="mic" inputmode="decimal" value="0.5"><button type="button" id="dbl" aria-label="Double MIC">×2</button><span>mg/L</span></div><div class="hint">Or tap a well. Values like ≤0.25 or &gt;8 are accepted.</div></div>
+<div class="f"><label for="mic">MIC</label><div class="mic"><input id="mic" inputmode="decimal" value="0.5"><span>mg/L</span></div><div class="hint">Or tap a well. Values like ≤0.25 or &gt;8 are accepted.</div></div>
 <div class="hint" id="lin"></div>
 </form>
 <section id="out" aria-live="polite"><div class="load" id="loading">Loading breakpoint tables…</div></section>
@@ -270,27 +275,53 @@ function render(){
   let main=[],c="N";
   if(pk.mode==="one"){
     const p=pk.row;main=[p];const raw=valid?interp(p,m):"N";c=intr?"R":raw;
+    const inf=noBp(p)&&!intr?inferRules(o,ab):[];
+    if(inf.length){const trig=[...new Set(inf.flatMap(r=>r.tr.map(tokName)))];
+      h+=`<div class="verdict"><div class="badge" style="background:var(--co)">→</div><div class="vt"><h2>Inferred from ${esc(trig.join(" / "))}</h2><p>${esc(o.n)}, ${esc(abn)}${micTxt?", "+micTxt:""}</p><p>EUCAST gives no MIC breakpoint for ${esc(abn)} here; report it from the result below.</p></div></div><div class="card infer">${[...new Map(inf.map(r=>{const k=ruleCond(r)+"|"+r.to;return[k,`<div class="rule">If ${ruleCond(r)} → report <b>${esc(abn)}</b> <span class="pill" style="background:${COL[r.to]||"var(--mute)"}">${esc(r.to)}</span></div>`]})).values()].join("")}${(()=>{const bs=[...new Set(inf.flatMap(r=>r.tr.map(t=>t.replace(/-S$/,""))))].filter(c=>ABS.includes(c)&&c!==ab);return bs.length?`<p style="margin:8px 0 4px">${bs.map(c=>`<button type="button" class="switch" data-ab="${esc(c)}">Check ${esc(META.abs[c]||c)} instead →</button>`).join(" ")}</p>`:""})()}<details><summary>Full rules (${inf.length})</summary>${inf.map(ruleLine).join("")}</details><p class="cav">EUCAST expert/inference rules as encoded in the AMR package; check the EUCAST table notes below.</p></div>`;
+    }else
     h+=`<div class="verdict"><div class="badge" style="background:${valid||intr?COL[c]:"var(--mute)"}">${valid||intr?BADGE[c]:"?"}</div><div class="vt"><h2>${intr?"Resistant (expected phenotype)":valid?esc(LAB[c]):"Enter an MIC"}</h2><p>${esc(o.n)}, ${esc(abn)}${micTxt?", "+micTxt:""}</p><p>${bpText(p)} · ${esc(p.t)}${p.s||p.u?" · <b>"+esc(siteLabel(p))+"</b>":""}</p></div></div>`;
     if(pk.screen)h+=`<div class="hint">EUCAST gives no clinical breakpoint for ${esc(abn)} here; this is the <b>screening</b> breakpoint.</div>`;
     else if(pk.siteOnly&&pk.gen&&noBp(pk.gen))h+=`<div class="hint">Applies only to <b>${esc(siteLabel(p))}</b>. For other indications: ${esc(reason(pk.gen))}.</div>`;
     const cm=valid&&!intr?capMsg(p,raw,op):"";if(cm)h+=`<div class="flag warn"><b>Off-scale value.</b> ${cm}</div>`;
     if(p.br&&!intr)h+=`<div class="flag warn"><b>Bracketed breakpoint.</b> EUCAST: “Isolates with resistance can be reported R (resistant). Reporting S or I should be avoided”; these agents may be used for specific indications or with another active agent.</div>`;
     if(valid&&!noBp(p)&&!intr)h+=wells(p,m,true);
+    if(valid&&!noBp(p))h+=implications(o,ab,c,abn);
   }else{
     main=pk.rows;
     const cats=pk.rows.map(r=>valid?interp(r,m):"N");const same=valid&&!intr&&cats.every(x=>x===cats[0])&&!["N","B"].includes(cats[0]);
-    h+=`<div class="verdict"><div class="badge" style="background:${intr?COL.R:same?COL[cats[0]]:"var(--co)"}">${intr?"R":same?BADGE[cats[0]]:"…"}</div><div class="vt"><h2>${intr?"Resistant (expected phenotype)":same?esc(LAB[cats[0]])+" for every indication":"Depends on the indication"}</h2><p>${esc(o.n)}, ${esc(abn)}${micTxt?", "+micTxt:""}</p></div></div>`;
-    h+=`<div class="ind">${pk.rows.map(r=>{const raw=valid?interp(r,m):"N";const cc=intr?"R":raw;const cm=valid&&!intr?capMsg(r,raw,op):"";return`<div class="indrow"><span class="mini" style="background:${valid||intr?COL[cc]:"var(--mute)"}">${valid||intr?BADGE[cc]:"?"}</span><div><b>${esc(siteLabel(r))}</b>${valid||intr?` · ${esc(LAB[cc])}`:""}<small>${bpText(r)}${r.atu?` · ATU ${esc(r.atu)} mg/L`:""}</small>${cm?`<small class="warnt">${esc(cm)}</small>`:""}</div>${valid&&!noBp(r)&&!intr?`<div class="indw">${wells(r,m,false)}</div>`:""}</div>`}).join("")}</div>`;
+    h+=`<div class="verdict"><div class="badge" style="background:${intr?COL.R:same?COL[cats[0]]:"var(--co)"}">${intr?"R":same?BADGE[cats[0]]:"…"}</div><div class="vt"><h2>${intr?"Resistant (expected phenotype)":same?esc(LAB[cats[0]])+" for every route and indication":"Depends on route or indication"}</h2><p>${esc(o.n)}, ${esc(abn)}${micTxt?", "+micTxt:""}</p></div></div>`;
+    h+=`<div class="ind">${pk.rows.map(r=>{const raw=valid?interp(r,m):"N";const cc=intr?"R":raw;const cm=valid&&!intr?capMsg(r,raw,op):"";return`<div class="indrow${noBp(r)?" nb":""}"><span class="mini" style="background:${valid||intr?COL[cc]:"var(--mute)"}">${valid||intr?BADGE[cc]:"?"}</span><div><b>${esc(siteLabel(r))}</b>${valid||intr?` · ${esc(LAB[cc])}`:""}<small>${bpText(r)}${r.atu?` · ATU ${esc(r.atu)} mg/L`:""}</small>${noBp(r)?noteList(r).filter(x=>!/^\[No breakpoint\]/.test(x)).sort((x,y)=>KEYN.test(y)-KEYN.test(x)).map(x=>`<small class="rnote">${KEYN.test(x)?`<b>${esc(x)}</b>`:esc(x)}</small>`).join(""):""}${cm?`<small class="warnt">${esc(cm)}</small>`:""}</div>${valid&&!noBp(r)&&!intr?`<div class="indw">${wells(r,m,false)}</div>`:""}</div>`}).join("")}</div>`;
     if(pk.gen&&noBp(pk.gen))h+=`<div class="hint">Other indications: ${esc(reason(pk.gen))}.</div>`;
   }
   // footnotes of the main row(s)
-  const notes=[...new Set(main.flatMap(r=>noteList(r).filter(x=>!/^\[No breakpoint\]/.test(x)&&!/^\[\( \)\]/.test(x))))];
+  const notes=[...new Set(main.filter(r=>pk.mode==="one"||!noBp(r)).flatMap(r=>noteList(r).filter(x=>!/^\[No breakpoint\]/.test(x)&&!/^\[\( \)\]/.test(x))))];
   if(notes.length)h+=`<details class="pnotes"${notes.length<=2?" open":""}><summary><b>EUCAST notes</b> (${notes.length})</summary><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul></details>`;
   h+=extras(o,ab,pk.mode==="one"?pk.row:null,valid,m,op,pm,c,abn,main);
   const other=rows.filter(r=>!main.includes(r));
   h+=`<details class="allrows"><summary>All EUCAST rows for this organism and agent (${rows.length})</summary>${rows.map(r=>{const rc=valid?interp(r,m):"N";const nts=noteList(r).filter(x=>!/^\[No breakpoint\]/.test(x));return`<div class="row"><div class="rh"><div class="mini" style="background:${COL[rc]}">${BADGE[rc]}</div><div>${main.includes(r)?`<span class="top">Shown above</span>`:""}<b>${esc(siteLabel(r))}</b><small>${esc(META.names[r.m]||r.m)} · ${esc(r.t)} · ${esc(r.f)}</small><small>${bpText(r)}</small></div></div><div>${valid&&!noBp(r)?wells(r,m,false):""}${nts.length?`<details><summary>Footnotes (${nts.length})</summary><ul>${nts.map(n=>`<li>${esc(n)}</li>`).join("")}</ul></details>`:""}</div></div>`}).join("")}</details>`;
   out.innerHTML=h;
   $("lin").textContent=o.l.length?"Breakpoint groups used: "+o.l.map(x=>META.names[x]||x).join(", "):"";
+}
+const KEYN=/inferred from|can be reported susceptible|reported resistant|use the|screen/i;
+function ruleCond(r){const v=r.tv.split(/,\s*/);if(r.tr.length>1&&v.length===r.tr.length)return r.tr.map((t,i)=>`<b>${esc(tokName(t))}</b> ${esc(VAL[v[i]]||v[i])}`).join(" and ");return`<b>${listNames(r.tr)}</b> ${esc(VAL[r.tv]||r.tv)}`}
+function ruleLine(r){return`<div class="rule">If ${ruleCond(r)} → report <b>${listNames(r.tg)}</b> ${esc(VAL[r.to]||r.to)}.${r.n&&!/[()\[\]!]/.test(r.n)?` <i>${esc(r.n)}</i>`:""}<small>${esc(r.g)} · ${esc(r.t)}</small></div>`}
+function inferRules(o,ab){const seen=new Set();return EXT.rules.filter(r=>orgMatch(r,o)&&tokHas(r.tg,ab)&&!tokHas(r.tr,ab)).filter(r=>{const k=[r.tr,r.tv,r.tg,r.to].join("|");if(seen.has(k))return false;seen.add(k);return true})}
+function implications(o,ab,c,abn){
+  if(!["S","I","R"].includes(c))return"";
+  const seen=new Set(),lines=[];
+  EXT.rules.filter(r=>orgMatch(r,o)&&tokHas(r.tr,ab)).forEach(r=>{
+    const v=r.tv.split(/,\s*/);const idx=r.tr.findIndex(t=>t===ab||t.replace(/-S$/,"")===ab||(EXT.cls[ab]||[]).includes(t));if(idx<0)return;
+    const myV=(r.tr.length>1&&v.length===r.tr.length)?v[idx]:r.tv;if(myV!==c)return;
+    const others=r.tr.filter((t,i)=>i!==idx).map((t,i)=>{const j=r.tr.indexOf(t);return`<b>${esc(tokName(t))}</b> is ${esc((v.length===r.tr.length?v[j]:r.tv))}`});
+    const k=others.join()+"|"+r.tg.join()+"|"+r.to;if(seen.has(k))return;seen.add(k);
+    lines.push(`<div class="rule">${others.length?`If ${others.join(" and ")} too: `:""}report <b>${listNames(r.tg)}</b> <span class="pill" style="background:${COL[r.to]||"var(--mute)"}">${esc(r.to)}</span></div>`)});
+  if(!lines.length)return"";
+  let head="What this means for other agents",lead="";
+  if(/^Staphylococcus/.test(o.n)&&ab==="FOX"){
+    if(c==="R"){head="Methicillin-resistant (MRSA)";lead=`<p><b>Report flucloxacillin and other penicillins R</b>, and other beta-lactams R <b>except ceftaroline and ceftobiprole</b>, which are tested separately.</p>`}
+    else{head="Methicillin-susceptible (MSSA)";lead=`<p><b>Report flucloxacillin (isoxazolyl penicillins) S.</b> Benzylpenicillin and the other penicillins depend on the benzylpenicillin result (penicillinase).</p>`}}
+  const body=lead?`${lead}<details><summary>Rule-by-rule detail (${lines.length})</summary>${lines.join("")}</details>`:lines.length>3?`${lines.slice(0,3).join("")}<details><summary>${lines.length-3} more</summary>${lines.slice(3).join("")}</details>`:lines.join("");
+  return`<div class="card infer"><h3>${esc(head)}</h3>${body}<p class="cav">Based on EUCAST table notes and expert rules (rule detail as encoded in the AMR package); check the EUCAST table notes.</p></div>`;
 }
 function extras(o,ab,p,valid,m,op,pm,c,abn,main){
   const li=[];
@@ -299,7 +330,7 @@ function extras(o,ab,p,valid,m,op,pm,c,abn,main){
     li.push(inA?`<div class="flag warn"><b>In EUCAST's area of technical uncertainty (ATU ${esc(p.atu)} mg/L).</b> The category can change with small test variation; see the “Technical uncertainty” sheet of the EUCAST tables (e.g. repeat or confirm the test).</div>`:`<div class="xl">ATU for this breakpoint: ${esc(p.atu)} mg/L.</div>`)}
   else if(!p&&main.some(r=>r.atu)&&valid){const hit=main.find(r=>r.atu&&Math.abs(m-parseFloat(r.atu))/parseFloat(r.atu)<0.08&&op!=="gt");if(hit)li.push(`<div class="flag warn"><b>In EUCAST's area of technical uncertainty</b> for ${esc(siteLabel(hit))} (ATU ${esc(hit.atu)} mg/L). See the “Technical uncertainty” sheet of the EUCAST tables.</div>`)}
   // ECOFF one-liner
-  const e=main.some(r=>!noBp(r))?null:ecoffFor(o,ab);
+  const e=main.some(r=>!noBp(r))||inferRules(o,ab).length?null:ecoffFor(o,ab);
   if(e){let v="",col="var(--mute)";if(valid){const wt=op==="gt"||op==="ge"?((op==="gt"?pm.x>=e.E:pm.x>e.E)?false:null):op==="le"?(m<=e.E?true:null):m<=e.E;
       if(wt===true){v="wild type";col="var(--S)"}else if(wt===false){v="non-wild type";col="var(--R)"}else{v="can't tell (off-scale)"}}
     const nob=!p||noBp(p);
@@ -309,8 +340,8 @@ function extras(o,ab,p,valid,m,op,pm,c,abn,main){
   if(ds.length)li.push(`<details class="xl"><summary><b>Dosing EUCAST assumes</b>${c==="I"?" (I relies on the high dose)":""}</summary><div class="scroll"><table class="dose"><thead><tr><th>Agent</th><th>Standard</th><th>High</th><th>Uncomplicated UTI</th><th>Special situations</th></tr></thead><tbody>${ds.map(d=>`<tr><td data-l="Agent">${esc(d.lab)}</td><td data-l="Standard">${esc(d.std||"–")}</td><td data-l="High">${esc(d.high||"–")}</td><td data-l="Uncomplicated UTI">${esc(d.uti||"–")}</td><td data-l="Special">${esc(d.sp||"–")}</td></tr>`).join("")}</tbody></table></div><p class="cav">EUCAST v16.1 Dosages sheet. EUCAST: “The table should not be used as a guidance for dosing in clinical practice”.</p></details>`);
   // Rules
   const seen=new Set();const rl=EXT.rules.filter(r=>orgMatch(r,o)&&(tokHas(r.tr,ab)||tokHas(r.tg,ab))).filter(r=>{const k=[r.tr,r.tv,r.tg,r.to].join("|");if(seen.has(k))return false;seen.add(k);return true});
-  if(rl.length){const cond=r=>{const v=r.tv.split(/,\s*/);if(r.tr.length>1&&v.length===r.tr.length)return r.tr.map((t,i)=>`<b>${esc(tokName(t))}</b> ${esc(VAL[v[i]]||v[i])}`).join(" and ");return`<b>${listNames(r.tr)}</b> ${esc(VAL[r.tv]||r.tv)}`};
-    li.push(`<details class="xl"><summary><b>EUCAST expert and inference rules</b> (${rl.length})</summary>${rl.map(r=>`<div class="rule">If ${cond(r)} → report <b>${listNames(r.tg)}</b> ${esc(VAL[r.to]||r.to)}.${r.n?` <i>${esc(r.n)}</i>`:""}<small>${esc(r.g)} · ${esc(r.t)}</small></div>`).join("")}<p class="cav">Shown for information, not applied. As encoded in the AMR package from EUCAST Expert Rules v3.3 and v16 table notes; not yet checked against the EUCAST documents.</p></details>`)}
+  if(rl.length){
+    li.push(`<details class="xl"><summary><b>EUCAST expert and inference rules</b> (${rl.length})</summary>${rl.map(ruleLine).join("")}<p class="cav">Shown for information, not applied. As encoded in the AMR package from EUCAST Expert Rules v3.3 and v16 table notes; not yet checked against the EUCAST documents.</p></details>`)}
   return li.length?`<div class="more">${li.join("")}</div>`:"";
 }
 const norm=s=>String(s||"").toLowerCase().replace(/[.,]/g," ").replace(/\s+/g," ").trim();
@@ -441,9 +472,7 @@ function restore(inp){hintFor(inp,"");if(inp.id==="org"){if(cur)inp.value=cur.n;
 combo($("org"),$("orgsug"),orgItems,it=>{setOrg(it.o.n);$("org").dataset.picked=$("org").value;if(!curAb)setTimeout(()=>$("ab").focus(),0)});
 combo($("ab"),$("absug"),abItems,it=>{setAb(it.label);$("ab").dataset.picked=$("ab").value});
 $("mic").addEventListener("input",render);
-$("half").addEventListener("click",()=>step(-1));
-$("dbl").addEventListener("click",()=>step(1));
-$("out").addEventListener("click",e=>{const w=e.target.closest(".well");if(w){$("mic").value=fmt(+w.dataset.v);render()}});
+$("out").addEventListener("click",e=>{const sw=e.target.closest(".switch");if(sw){setAb(META.abs[sw.dataset.ab]||sw.dataset.ab);$("ab").dataset.picked=$("ab").value;return}const w=e.target.closest(".well");if(w){$("mic").value=fmt(+w.dataset.v);render()}});
 $("form").addEventListener("submit",e=>e.preventDefault());
 Promise.all(["bp.json","orgs.json","meta.json","ext.json"].map(f=>fetch(f).then(r=>{if(!r.ok)throw new Error(f);return r.json()}))).then(([b,o,m,x])=>{
   BP=b;ORGS=o.sort((x,y)=>x.n.localeCompare(y.n));META=m;EXT=x;BP.forEach(r=>{const v=brVals(r);if(v)r.br=v});for(const[c,n]of Object.entries(EXT.abx))if(!META.abs[c])META.abs[c]=n;
