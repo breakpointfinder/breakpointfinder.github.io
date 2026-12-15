@@ -194,6 +194,12 @@ const GRADE={1:{t:"Associated with resistance",b:"R",c:"--R",bg:"--Rb"},
   3:{t:"Uncertain significance",b:"U",c:"--I",bg:"--Ib"},
   4:{t:"Not associated with resistance (interim)",b:"S",c:"--S",bg:"--Sb"},
   5:{t:"Not associated with resistance",b:"S",c:"--S",bg:"--Sb"}};
+const MEANING={
+  1:"Met all five statistical criteria for association with resistance, or was placed here by WHO on additional evidence.",
+  2:"Met relaxed criteria, or was moved here by an additional grading rule. Interim, pending more data.",
+  3:"The available data could not classify it either way. This is not evidence of susceptibility.",
+  4:"Met relaxed criteria for not being associated with resistance. Interim, pending more data.",
+  5:"Classified as neutral before the grading algorithm ran."};
 const EXAMPLES=[["rpoB Ser450Leu","Rifampicin"],["katG Ser315Thr","Isoniazid"],["rpoB Ile491Phe","Rifampicin"],
   ["gyrA Asp94Gly","Levofloxacin"],["Rv0678 LoF","Bedaquiline"],["rrs n.1401A>G","Amikacin"],["pncA Ala134fs","Pyrazinamide"]];
 
@@ -347,7 +353,7 @@ function evidenceBar(r){
   const t=sr+ss, pr=100*sr/t;
   return `<div class="ebar"><i class="r" style="width:${pr}%"></i><i class="s" style="width:${100-pr}%"></i></div>
   <div class="elab"><span>${numf(sr)} resistant</span><span>${numf(ss)} susceptible</span></div>
-  <p class="hint">Isolates carrying this mutation alone (no other graded mutation for the same drug).</p>`;
+  <p class="hint"><b>Isolates carrying this mutation alone</b>, with no other graded mutation for the same drug. WHO calls these SOLO isolates and the grading rests on them, because the phenotype can be attributed to this mutation rather than to something else in the genome. The counts in the table below also include isolates carrying other mutations, so they are larger.</p>`;
 }
 
 function card(i){
@@ -358,7 +364,12 @@ function card(i){
   const eff=r[3]>=0?CAT.effects[r[3]]:null;
   let h=`<div class="verdict"><div class="badge" style="background:var(${g.c})">${g.b}</div>
     <div class="vt"><h2>${esc(g.t)}</h2>
-    <p><code>${esc(gene)}_${esc(v)}</code> · ${esc(drug)} · WHO Group ${r[5]}</p></div></div>`;
+    <p><code>${esc(gene)}_${esc(v)}</code> · ${esc(drug)} · WHO Group ${r[5]}</p></div></div>
+    <p class="hint" style="margin:-6px 0 12px">${esc(MEANING[r[5]]||"")}</p>`;
+  if(v==="LoF") h+=`<div class="card"><h3>What this row covers</h3>
+    <p>LoF is a category, not a single mutation. This row pools every loss-of-function mutation in <i>${esc(gene)}</i>: frameshifts, premature stop codons, start-codon loss and whole-gene deletion. A particular mutation of that kind may also have a row of its own.</p></div>`;
+  if(v==="deletion") h+=`<div class="card"><h3>What this row covers</h3>
+    <p>This row pools deletion of the whole gene rather than one named variant.</p></div>`;
 
   if(rule){
     const kind=rule.startsWith("Rule:")?"an additional grading rule":"additional grading evidence";
@@ -366,39 +377,51 @@ function card(i){
       <p><b>${esc(rule.replace(/^(Rule|Evidence): /,""))}</b></p>
       <p class="hint">The statistical thresholds alone would have given a different grade. WHO applied this rule or evidence to reach the final grading shown above.</p></div>`;
   }
-  h+=`<div class="card"><h3>Evidence <small>${esc(eff||"")}${r[4]?" · tier "+r[4]:""}</small></h3>
+  h+=`<div class="card"><h3>Evidence for this mutation <small>${esc(eff||"")}${r[4]?" · tier "+r[4]:""}</small></h3>
     ${evidenceBar(r)}
     <table class="stats">
-    <tr><th>Resistant isolates with mutation</th><td>${numf(r[10])}</td></tr>
-    <tr><th>Susceptible isolates with mutation</th><td>${numf(r[11])}</td></tr>
+    <tr><th>Resistant isolates with it, any context</th><td>${numf(r[10])}</td></tr>
+    <tr><th>Susceptible isolates with it, any context</th><td>${numf(r[11])}</td></tr>
     <tr><th>PPV when alone (95% CI)</th><td>${pct(r[12])}${r[13]!=null?" ("+pct(r[13])+" to "+pct(r[14])+")":""}</td></tr>
     <tr><th>Odds ratio when alone</th><td>${r[15]==null?"–":(r[15]==="Inf"?"∞ (no susceptible isolates)":numf(r[15]))}${r[16]?" (significant)":r[15]!=null?" (not significant)":""}</td></tr>
-    <tr><th>Sensitivity</th><td>${pct(r[17])}</td></tr>
-    <tr><th>Specificity</th><td>${pct(r[18])}</td></tr>
+    <tr><th>Sensitivity of this one mutation</th><td>${pct(r[17])}</td></tr>
+    <tr><th>Specificity of this one mutation</th><td>${pct(r[18])}</td></tr>
     ${r[19]?`<tr><th>Isolates with this mutation</th><td>${numf(r[19])}</td></tr>`:""}
     </table>
     ${r[20]===0?'<p class="hint">Figures are from the WHO dataset, which alone supported the initial grading.</p>':'<p class="hint">Figures are from the full (ALL) dataset.</p>'}
     </div>`;
-
-  const pair=XRES.find(p=>p.includes(drug));
-  if(pair){
-    const other=pair.find(d=>d!==drug);
-    const oi=CAT.rows.findIndex(x=>CAT.drugs[x[0]]===other&&x[1]===r[1]&&x[2]===v);
-    h+=`<div class="card"><h3>Cross-resistance</h3>
-      <p>${esc(drug)} and ${esc(other)} share a cross-resistance rule in the third edition, applied in both directions: a mutation graded Group 1 or 2 for one is upgraded to Group 2 for the other.</p>
-      ${oi>=0?`<div class="xdrug"><div class="xd"><span class="mini" style="background:var(${(GRADE[CAT.rows[oi][5]]||GRADE[3]).c})">${(GRADE[CAT.rows[oi][5]]||GRADE[3]).b}</span><span>${esc(other)}: ${esc((GRADE[CAT.rows[oi][5]]||GRADE[3]).t)}</span></div></div>`
-        :`<p class="hint">This mutation is not graded for ${esc(other)}.</p>`}</div>`;
+  if(!r[8]&&!r[9]&&r[5]===3&&r[10]){
+    h+=`<div class="card"><h3>Why this stayed uncertain</h3>
+      <p>This mutation was never seen on its own. Every isolate carrying it also carried another graded mutation for ${esc(drug)}, so the phenotype cannot be attributed to it. Group 1 requires at least five isolates with the mutation alone, so no number of resistant isolates in other company can move it out of Group 3.</p>
+      <p class="hint">Seen in ${numf(r[10])} resistant and ${numf(r[11])} susceptible isolates, always alongside something else.</p></div>`;
   }
-  if(chg&&chg!=="No change") h+=`<div class="card"><h3>Change from the second edition</h3><p>${esc(chg)}</p></div>`;
 
+  const chgLine = (chg&&chg!=="No change") ? `<div class="card"><h3>Change from the second edition</h3><p>${esc(chg)}</p></div>` : "";
+  const pair=XRES.find(p=>p.includes(drug));
   const others=[];
   CAT.rows.forEach((x,j)=>{if(j!==i&&x[1]===r[1]&&x[2]===v) others.push(j)});
-  if(others.length){
-    h+=`<div class="card"><h3>Same mutation, other drugs <small>${others.length}</small></h3><div class="xdrug">`;
-    others.forEach(j=>{const o=CAT.rows[j],og=GRADE[o[5]]||GRADE[3];
-      h+=`<div class="xd"><span class="mini" style="background:var(${og.c})">${og.b}</span><span>${esc(CAT.drugs[o[0]])}: ${esc(og.t)}</span></div>`});
-    h+=`</div></div>`;
+  if(others.length||pair){
+    h+=`<div class="card"><h3>Same mutation, other drugs${others.length?` <small>${others.length}</small>`:""}</h3>`;
+    if(others.length){
+      others.sort((a,b)=>CAT.rows[a][5]-CAT.rows[b][5]);
+      h+=`<div class="xdrug">`;
+      others.forEach(j=>{const o=CAT.rows[j],og=GRADE[o[5]]||GRADE[3];
+        const orule=o[6]>=0?CAT.sups[o[6]]:"";
+        const viaX=/cross-resistance/i.test(orule);
+        h+=`<div class="xd"><span class="mini" style="background:var(${og.c})">${og.b}</span><span>${esc(CAT.drugs[o[0]])}: Group ${o[5]}, ${esc(og.t.toLowerCase())}${viaX?" (by the cross-resistance rule)":""}</span></div>`});
+      h+=`</div>`;
+    }else{
+      h+=`<p>Not graded for any other drug.</p>`;
+    }
+    if(pair){
+      const other=pair.find(d=>d!==drug);
+      const rule=r[6]>=0?CAT.sups[r[6]]:"";
+      const applied=/cross-resistance/i.test(rule);
+      h+=`<p class="cav">${esc(drug)} and ${esc(other)} share a bilateral cross-resistance rule: a mutation graded Group 1 or 2 for one is raised to Group 2 for the other where it would otherwise be Group 3. ${applied?"That rule produced the grade shown above.":`The grade above for ${esc(drug)} was reached on this mutation's own evidence, not by that rule.`}</p>`;
+    }
+    h+=`</div>`;
   }
+  h+=chgLine;
   return h;
 }
 
@@ -411,7 +434,8 @@ function perfCard(drug){
   let warn="";
   if(sens<50) warn=`<div class="flag">For ${esc(drug)} the catalogue finds fewer than half of phenotypically resistant isolates. A result with no resistance mutation is weak evidence of susceptibility for this drug.</div>`;
   else if(sens<80) warn=`<div class="flag warn">For ${esc(drug)} the catalogue misses roughly ${miss.toFixed(0)}% of phenotypic resistance. Treat an absence of graded mutations with caution.</div>`;
-  return `<div class="card"><h3>How well the catalogue performs for ${esc(drug)}</h3>
+  return `<div class="card"><h3>How well the whole catalogue performs for ${esc(drug)}</h3>
+    <p class="hint" style="margin-top:0">All graded mutations together, not the one above.</p>
     <div class="pbar"><i class="d" style="width:${sens}%"></i><i class="m" style="width:${miss}%"></i></div>
     <div class="elab"><span>${sens}% of resistance detected</span><span>${miss.toFixed(1)}% missed</span></div>
     <table class="stats">
