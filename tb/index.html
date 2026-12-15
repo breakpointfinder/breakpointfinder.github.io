@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Look up the WHO catalogue of mutations in Mycobacterium tuberculosis complex (third edition) by gene, mutation and drug. Shows the final confidence grading, which additional grading rule was applied, and the supporting evidence. Independent reference and teaching tool.">
+<meta name="robots" content="noindex">
+<title>TB Mutation Finder</title>
+<meta name="claude:search" content="A lookup tool for the WHO catalogue of mutations in Mycobacterium tuberculosis complex, third edition. Type a gene and mutation such as rpoB Ser450Leu, optionally pick an anti-TB drug, and it shows the WHO confidence grading, which additional grading rule produced it, and the supporting isolate counts. Styled as a clean clinical reference page with a coloured grade badge and an evidence bar. Also called a TB drug resistance mutation checker or WHO TB catalogue search.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, a reference bench tool, sibling of Breakpoint Finder
+   IDEA a gene read left to right: the mutation sits at a codon on a track
+   PICTURE grade badge + evidence bar showing resistant vs susceptible SOLO isolates
+   COLOUR white, ink #0b1020, cobalt #1240e0, R red, uncertain amber, S green
+   TYPE Space Grotesk 600 + Inter
+   LAYOUT laptop: search panel left, verdict + evidence right; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b1020,#e8ecf8);--mute:light-dark(#4a5268,#a3abc2);--line:light-dark(#d9deea,#283049);--zone:light-dark(#eef2ff,#141a2e);--co:light-dark(#1240e0,#7d9bff);--S:light-dark(#13804a,#4fd08a);--I:light-dark(#b97800,#f2b640);--R:light-dark(#c42d26,#ff6f66);--Sb:light-dark(#dff3e7,#123524);--Ib:light-dark(#fbefd4,#3a2c0c);--Rb:light-dark(#fbe0de,#3f1614);--Nb:light-dark(#eceef3,#1d2236)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--co);color:#fff;padding-block:18px}
+:root[data-theme=dark] header{color:#0a0d18}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) header{color:#0a0d18}}
+header .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+h1{font:600 clamp(28px,4vw,40px)/1.05 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0}
+header p{margin:0;font-size:14px;opacity:.9}
+main{padding-block:24px 48px}
+.grid{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:880px){.grid{grid-template-columns:minmax(0,340px) minmax(0,1fr)}}
+.panel{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:18px}
+label{display:block;font-weight:600;font-size:14px;margin:0 0 6px}
+.f{margin-bottom:16px}
+input,select{font:16px Inter,system-ui,sans-serif;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--co);outline-offset:1px}
+.hint{font-size:13px;color:var(--mute);margin-top:6px}
+.banner{border-left:4px solid var(--co);background:var(--zone);padding:10px 16px;border-radius:6px;margin-bottom:20px;font-size:15px}
+.verdict{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-bottom:14px}
+.badge{font:600 clamp(34px,5vw,52px)/1 "Space Grotesk",sans-serif;width:1.6em;height:1.6em;display:grid;place-items:center;border-radius:12px;color:#fff;flex:none}
+.vt h2{font:600 22px/1.2 "Space Grotesk",sans-serif;margin:0 0 4px}
+.vt p{margin:0;color:var(--mute);font-size:15px}
+.vt code{font-size:15px;background:var(--zone);padding:1px 6px;border-radius:4px}
+.flag{border-left:4px solid var(--R);background:var(--Rb);padding:10px 14px;border-radius:6px;margin:14px 0;font-size:15px}
+.flag.warn{border-left-color:var(--I);background:var(--Ib)}
+.flag.info{border-left-color:var(--co);background:var(--zone)}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:15px;margin-top:12px}
+.card h3{font:600 16px/1.3 "Space Grotesk",Inter,sans-serif;margin:0 0 6px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+.card h3 small{font:500 12px Inter,sans-serif;color:var(--mute)}
+.card p{margin:4px 0}
+.card.rulecard{border-color:var(--co);background:var(--zone)}
+.ebar{display:flex;height:26px;border-radius:6px;overflow:hidden;margin:8px 0 4px;border:1px solid var(--line);background:var(--Nb)}
+.ebar i{display:block;font-style:normal}
+.ebar .r{background:var(--R)}
+.ebar .s{background:var(--S)}
+.elab{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.stats{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+.stats th,.stats td{text-align:left;padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}
+.stats th{font-weight:600;color:var(--mute);font-size:13px;white-space:nowrap}
+.stats td{font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font:600 13px Inter,sans-serif;padding:2px 10px;border-radius:999px;color:#fff}
+.chip{display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin:4px 6px 0 0;font-size:13px}
+.hits{margin-top:20px}
+.hitlist{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){.hitlist{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.hits h3{font:600 18px/1.2 "Space Grotesk",sans-serif;margin:0 0 8px}
+.hit{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;text-align:left;background:var(--bg);color:var(--ink);cursor:pointer;font:inherit}
+.hit:hover{border-color:var(--co)}
+.hit.on{border-color:var(--co);background:var(--zone)}
+.mini{font:600 15px/1 "Space Grotesk",sans-serif;min-width:34px;height:34px;padding:0 6px;border-radius:8px;display:grid;place-items:center;color:#fff;flex:none}
+.hit b{display:block;font-size:15px}
+.hit small{display:block;color:var(--mute);font-size:13px}
+.combo{position:relative}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;margin:0;padding:4px;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;max-height:300px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+.sugg li{padding:9px 10px;border-radius:6px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.sugg li.on{background:var(--zone);outline:1px solid var(--co)}
+.sugg li small{color:var(--mute);font-size:13px;white-space:nowrap;flex:none}
+.ex{margin-top:4px}
+.ex button{font:500 13px Inter,sans-serif;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--co);cursor:pointer;margin:4px 6px 0 0}
+.ex button:hover{border-color:var(--co)}
+.copy{font:600 14px Inter,sans-serif;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--co);cursor:pointer;margin-top:12px}
+.copy:hover{border-color:var(--co)}
+details{font-size:14px;color:var(--mute);margin-top:10px}
+summary{cursor:pointer;color:var(--ink)}
+.moredetail{margin-top:18px;border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.moredetail>summary{font:600 17px "Space Grotesk",Inter,sans-serif}
+.moredetail>summary small{font:400 13px Inter,sans-serif;color:var(--mute);margin-left:6px}
+footer{border-top:1px solid var(--line);padding-block:18px 32px;font-size:13px;color:var(--mute)}
+footer a,.vt a,.card a{color:var(--co)}
+.load{padding:40px 0;color:var(--mute)}
+.xdrug{display:grid;gap:6px;margin-top:6px}
+.legend{margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line)}
+.legend h4{font:600 13px Inter,sans-serif;margin:0 0 8px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.lg{display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:5px}
+.lg i{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:#fff;font:600 12px "Space Grotesk",sans-serif;font-style:normal;flex:none}
+.pbar{display:flex;height:22px;border-radius:6px;overflow:hidden;margin:8px 0 4px;border:1px solid var(--line);background:var(--Nb)}
+.pbar i{display:block;font-style:normal}
+.pbar .d{background:var(--S)}
+.pbar .m{background:var(--R)}
+.gsum{display:grid;gap:6px;margin:8px 0}
+.gs{display:flex;gap:10px;align-items:center;font-size:14px}
+.gs i{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#fff;font:600 13px "Space Grotesk",sans-serif;font-style:normal;flex:none}
+.gs b{font-variant-numeric:tabular-nums;min-width:3.5em}
+.modes{display:flex;gap:6px;margin-bottom:14px}
+.modes button{flex:1;font:600 14px Inter,sans-serif;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--mute);cursor:pointer}
+.modes button.on{border-color:var(--co);background:var(--co);color:#fff}
+textarea{font:15px/1.5 Inter,system-ui,sans-serif;width:100%;min-height:150px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical}
+textarea:focus{outline:2px solid var(--co);outline-offset:1px}
+.btab{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+.btab th,.btab td{text-align:left;padding:8px;border-top:1px solid var(--line);vertical-align:top}
+.btab th{font-size:13px;color:var(--mute);font-weight:600}
+.btab .mini{min-width:28px;height:28px;font-size:13px}
+.btab tr.g1 td,.btab tr.g2 td{background:var(--Rb)}
+@media(max-width:700px){.btab thead{display:none}.btab tr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;padding:8px 0;border-top:1px solid var(--line)}.btab td{border:0;padding:0}.btab td:first-child{grid-row:span 3}}
+.xd{display:flex;gap:10px;align-items:center;font-size:14px}
+.xd .mini{min-width:28px;height:28px;font-size:13px}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<div><h1>TB Mutation Finder</h1>
+<p>WHO catalogue of mutations in <i>M. tuberculosis</i> complex, third edition (2026). For reference and teaching; not a substitute for your laboratory's report.</p></div>
+</div></header>
+
+<main class="band"><div class="wrap">
+<div class="banner"><b>Read the whole catalogue, not one row.</b> WHO states the graded mutation list must be used together with the additional grading rules and other interpretation criteria, as part of a quality-assured sequencing analysis framework. This page looks up one mutation at a time and cannot see the rest of the genome, so it does not replace a validated pipeline such as TB Profiler. It has not been validated for clinical use.</div>
+
+<div class="grid">
+  <div class="panel">
+    <div class="modes">
+      <button type="button" id="m1" class="on">One mutation</button>
+      <button type="button" id="m2">Paste a report</button>
+    </div>
+    <div id="pane2" hidden>
+      <div class="f">
+        <label for="rep">Paste the mutations from a report</label>
+        <textarea id="rep" spellcheck="false" placeholder="rpoB p.Ser450Leu&#10;katG p.Ser315Thr&#10;gyrA p.Asp94Gly&#10;pncA p.Ala134fs"></textarea>
+        <div class="hint">Any text works. Every mutation named in it is graded, including any your report lists as <i>not</i> detected, so check the list that comes back against the report.</div>
+      </div>
+      <button type="button" class="copy" id="rgo">Grade these</button>
+    </div>
+    <div id="pane1">
+    <div class="f combo">
+      <label for="q">Gene and mutation</label>
+      <input id="q" autocomplete="off" spellcheck="false" placeholder="rpoB Ser450Leu" role="combobox" aria-expanded="false" aria-controls="sugg" aria-autocomplete="list">
+      <ul id="sugg" class="sugg" hidden role="listbox"></ul>
+      <div class="hint">Three-letter or one-letter forms both work: <code>rpoB S450L</code>, <code>katG Ser315Thr</code>, <code>rrs n.1401A&gt;G</code>, <code>pncA 134</code>.</div>
+    </div>
+    <div class="f">
+      <label for="drug">Drug</label>
+      <select id="drug"><option value="">Any drug</option></select>
+    </div>
+    <div class="ex" id="ex"></div>
+    </div>
+    <div class="hint" id="count"></div>
+    <div class="legend">
+      <h4>WHO confidence groups</h4>
+      <div class="lg"><i style="background:var(--R)">R</i><span><b>1</b> Associated with resistance</span></div>
+      <div class="lg"><i style="background:var(--R)">R</i><span><b>2</b> Associated, interim</span></div>
+      <div class="lg"><i style="background:var(--I)">U</i><span><b>3</b> Uncertain significance</span></div>
+      <div class="lg"><i style="background:var(--S)">S</i><span><b>4</b> Not associated, interim</span></div>
+      <div class="lg"><i style="background:var(--S)">S</i><span><b>5</b> Not associated</span></div>
+    </div>
+  </div>
+
+  <div id="out" aria-live="polite"><div class="load">Loading the WHO catalogue…</div></div>
+</div>
+</div></main>
+
+<footer class="band"><div class="wrap">
+<p><b>Source.</b> Catalogue of mutations in <i>Mycobacterium tuberculosis</i> complex and their association with drug resistance, third edition. Geneva: World Health Organization; 2026. Web Annex B (Graded Mutation List) and Web Annex A (methods and grading rules). Grades, evidence counts and rule annotations on this page are taken directly from Web Annex B.</p>
+<p>The WHO catalogue is published under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 IGO licence (CC BY-NC-SA 3.0 IGO). This page reuses it on those terms: non-commercial, cited, and shared alike. WHO does not endorse this tool.</p>
+<p>Groups 1 and 2 are associated with resistance; Group 3 is uncertain; Groups 4 and 5 are not associated with resistance. Interim grades met relaxed criteria. Where this page applies an additional grading rule to a mutation that is not listed in the catalogue, it says so and names the rule. This is an independent tool, not produced or endorsed by WHO. Always check the <a href="https://www.who.int/publications/i/item/9789240124653">WHO catalogue</a> and your laboratory's report.</p>
+</div></footer>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const AA={A:"Ala",R:"Arg",N:"Asn",D:"Asp",C:"Cys",E:"Glu",Q:"Gln",G:"Gly",H:"His",I:"Ile",L:"Leu",K:"Lys",M:"Met",F:"Phe",P:"Pro",S:"Ser",T:"Thr",W:"Trp",Y:"Tyr",V:"Val",X:"Ter","*":"Ter"};
+
+/* Additional grading rules, Web Annex A, third edition.
+   Used only to interpret a mutation that is NOT in the graded list. */
+const LOF={ethA:["Ethionamide"],gid:["Streptomycin"],katG:["Isoniazid"],pncA:["Pyrazinamide"],
+  Rv0678:["Bedaquiline","Clofazimine"],pepQ:["Bedaquiline","Clofazimine"],
+  ddn:["Delamanid","Pretomanid"],fbiA:["Delamanid","Pretomanid"],fbiB:["Delamanid","Pretomanid"],
+  fbiC:["Delamanid","Pretomanid"],fgd1:["Delamanid","Pretomanid"],Rv2983:["Delamanid","Pretomanid"],
+  tlyA:["Capreomycin"]};
+const XRES=[["Bedaquiline","Clofazimine"],["Delamanid","Pretomanid"],["Isoniazid","Ethionamide"],["Levofloxacin","Moxifloxacin"]];
+const GRADE={1:{t:"Associated with resistance",b:"R",c:"--R",bg:"--Rb"},
+  2:{t:"Associated with resistance (interim)",b:"R",c:"--R",bg:"--Rb"},
+  3:{t:"Uncertain significance",b:"U",c:"--I",bg:"--Ib"},
+  4:{t:"Not associated with resistance (interim)",b:"S",c:"--S",bg:"--Sb"},
+  5:{t:"Not associated with resistance",b:"S",c:"--S",bg:"--Sb"}};
+const EXAMPLES=[["rpoB Ser450Leu","Rifampicin"],["katG Ser315Thr","Isoniazid"],["rpoB Ile491Phe","Rifampicin"],
+  ["gyrA Asp94Gly","Levofloxacin"],["Rv0678 LoF","Bedaquiline"],["rrs n.1401A>G","Amikacin"],["pncA Ala134fs","Pyrazinamide"]];
+
+let CAT=null, UNG=null, GENES=null, IDX=null, sel=null, PERF=null, UNIQ=null, TIMER=null;
+
+function pct(v){return v==null?"–":(v*100).toFixed(1)+"%"}
+function numf(v){return v==null?"–":(typeof v==="number"?v.toLocaleString("en-GB"):v)}
+function cssv(n){return getComputedStyle(document.documentElement).getPropertyValue(n)}
+
+async function boot(){
+  try{
+    const r=await fetch("cat.json");
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    CAT=await r.json();
+  }catch(e){
+    $("out").innerHTML='<div class="flag">Could not load the catalogue data (cat.json). '+esc(e.message)+'</div>';return;
+  }
+  GENES=CAT.genes;
+  try{const pr=await fetch("perf.json"); if(pr.ok) PERF=await pr.json()}catch(e){}
+  CAT.drugs.slice().sort().forEach(d=>{const o=document.createElement("option");o.value=d;o.textContent=d;$("drug").appendChild(o)});
+  IDX=new Map();
+  CAT.rows.forEach((r,i)=>{
+    const k=(GENES[r[1]]+" "+r[2]).toLowerCase();
+    if(!IDX.has(k))IDX.set(k,[]);
+    IDX.get(k).push(i);
+  });
+  UNIQ=[];
+  IDX.forEach((list,k)=>{
+    const r=CAT.rows[list[0]];
+    let best=9, n=0;
+    list.forEach(i=>{const x=CAT.rows[i]; if(x[5]<best)best=x[5]; if((x[19]||0)>n)n=x[19]||0});
+    UNIQ.push({k,gene:GENES[r[1]],v:r[2],n,best,drugs:list.length});
+  });
+  UNIQ.sort((a,b)=>b.n-a.n);
+  $("count").textContent=CAT.rows.length.toLocaleString("en-GB")+" graded mutations across "+CAT.drugs.length+" drugs.";
+  $("ex").innerHTML="<label>Try</label>"+EXAMPLES.map(([q,d])=>`<button type="button" data-q="${esc(q)}" data-d="${esc(d)}">${esc(q)}</button>`).join("");
+  $("out").innerHTML='<div class="load">Enter a gene and mutation to begin.</div>';
+  render();
+}
+
+/* turn what the user typed into {gene, variant-ish} */
+function parseQ(s){
+  let t=String(s||"").trim().replace(/\s+/g," ");
+  if(!t) return null;
+  let gene=null, rest=t;
+  const first=t.split(" ")[0];
+  const g=GENES.find(x=>x.toLowerCase()===first.toLowerCase());
+  if(g){gene=g;rest=t.slice(first.length).trim()}
+  else{
+    const m=t.match(/^([A-Za-z0-9_]+?)[_ ]?(p\.|c\.|n\.|[A-Z]\d)/);
+    if(m){const g2=GENES.find(x=>x.toLowerCase()===m[1].toLowerCase());if(g2){gene=g2;rest=t.slice(m[1].length).replace(/^[_ ]/,"").trim()}}
+  }
+  return {gene,rest};
+}
+/* expand S450L -> p.Ser450Leu ; also accept Ser450Leu, 450, p.Ser450Leu */
+function variants(rest){
+  const out=new Set();
+  if(!rest) return out;
+  const r=rest.trim();
+  out.add(r);
+  const one=r.match(/^([A-Za-z])(\d+)([A-Za-z*]|fs|del|ins|dup)$/);
+  if(one){
+    const a=AA[one[1].toUpperCase()],b=one[3].length>1?one[3]:AA[one[3].toUpperCase()];
+    if(a&&b) out.add("p."+a+one[2]+b);
+    if(a&&one[3].toLowerCase()==="fs") out.add("p."+a+one[2]+"fs");
+  }
+  const three=r.match(/^([A-Za-z]{3})(\d+)([A-Za-z]{3}|fs|\*)$/);
+  if(three) out.add("p."+r);
+  if(/^\d+$/.test(r)) out.add("#codon:"+r);
+  if(/^p\.|^c\.|^n\./.test(r)) out.add(r);
+  return out;
+}
+
+function lookup(){
+  const q=parseQ($("q").value);
+  if(!q||(!q.gene&&!q.rest)) return {state:"empty"};
+  const drug=$("drug").value;
+  const vs=variants(q.rest);
+  let hits=[];
+  const codon=[...vs].find(v=>v.startsWith("#codon:"));
+  CAT.rows.forEach((r,i)=>{
+    if(q.gene&&GENES[r[1]]!==q.gene) return;
+    if(drug&&CAT.drugs[r[0]]!==drug) return;
+    const v=r[2];
+    let ok=false;
+    if(!q.rest) ok=true;
+    else if(codon){ const c=codon.slice(7); ok=new RegExp("[A-Za-z]{3}"+c+"(?![0-9])").test(v)||new RegExp("[.\\-]"+c+"(?![0-9])").test(v); }
+    else { for(const cand of vs){ if(v.toLowerCase()===cand.toLowerCase()||v.toLowerCase().includes(cand.toLowerCase())){ok=true;break} } }
+    if(ok) hits.push(i);
+  });
+  if(hits.length){
+    hits.sort((a,b)=>{
+      const A=CAT.rows[a],B=CAT.rows[b];
+      const ex=v=>v[2].toLowerCase()===(q.rest||"").toLowerCase()?0:1;
+      return ex(A)-ex(B) || (B[19]||0)-(A[19]||0) || A[5]-B[5];
+    });
+    return {state:"hit",hits,q};
+  }
+  return {state:"miss",q,vs};
+}
+
+/* apply the additional grading rules to a mutation the catalogue does not list.
+   grade 0 means an informational note, not a grading. */
+function ruleFor(gene,rest,drug){
+  if(!gene) return [];
+  const v=rest||"";
+  const silent=/^(p\.)?([A-Za-z]{3}|[A-Za-z])(\d+)\2$/i.test(v)||/=$/.test(v);
+  const isFs=/fs\b|frameshift/i.test(v);
+  const isStop=/(\d+)(\*|Ter)\b/i.test(v)||/stop_gained/i.test(v);
+  const isWord=/\bLoF\b/i.test(v);
+  const isAblation=/feature_ablation/i.test(v);
+  const isStartLost=/p\.Met1(\?|[A-Za-z]{3})/i.test(v);
+  const lof=isFs||isStop||isWord||isAblation||isStartLost;
+  /* an in-frame change is NOT loss of function */
+  const inframe=!lof&&/del|ins|dup/i.test(v);
+  const ntDel=!lof&&/^(c\.|n\.)/i.test(v)&&/del|ins|dup/i.test(v);
+  const out=[];
+  if(gene==="rpoB"){
+    const m=v.match(/(\d{3})/);
+    if(m){const c=+m[1];
+      if(c>=426&&c<=452&&!silent) out.push({grade:2,rule:"RRDR",
+        txt:"Any non-silent mutation in the rifampicin resistance-determining region of <i>rpoB</i> (codons 426 to 452) with an initial Group 3 grading is upgraded to Group 2.",drugs:["Rifampicin"]});
+    }
+  }
+  if(LOF[gene]&&lof) out.push({grade:2,rule:"LoF",
+    txt:"Loss-of-function mutations in the coding region of <i>"+esc(gene)+"</i> with an initial Group 3 grading are upgraded to Group 2. The mechanism is well understood and, except for <i>Rv0678</i>, no epistatic interaction is known that would leave such an isolate susceptible.",drugs:LOF[gene]});
+  if(LOF[gene]&&inframe&&!ntDel) out.push({grade:0,rule:"LoF rule does not apply",
+    txt:"This reads as an in-frame change in <i>"+esc(gene)+"</i>, which is not a loss-of-function mutation. The LoF rule covers frameshifts, premature stop codons, start-codon loss and whole-gene deletion. An in-frame deletion or insertion gets no grade from that rule, so this mutation has no WHO grade unless it is listed in the catalogue.",drugs:LOF[gene]});
+  if(LOF[gene]&&ntDel) out.push({grade:0,rule:"Check whether this causes a frameshift",
+    txt:"This is written in nucleotide notation, so whether it causes a frameshift depends on how many bases are involved. If it does, the LoF rule makes it Group 2 for <i>"+esc(gene)+"</i>. If the change is in frame, the rule does not apply. This page cannot tell which from the notation alone.",drugs:LOF[gene]});
+  if(silent) out.push({grade:4,rule:"Silent mutation",
+    txt:"Group 3 silent (synonymous) mutations that were not classified as neutral are graded Group 4, not associated with resistance (interim).",drugs:null});
+  return out.filter(o=>!drug||!o.drugs||o.drugs.includes(drug));
+}
+
+function evidenceBar(r){
+  const sr=r[8],ss=r[9];
+  if(sr==null||ss==null||(sr+ss)===0) return "";
+  const t=sr+ss, pr=100*sr/t;
+  return `<div class="ebar"><i class="r" style="width:${pr}%"></i><i class="s" style="width:${100-pr}%"></i></div>
+  <div class="elab"><span>${numf(sr)} resistant</span><span>${numf(ss)} susceptible</span></div>
+  <p class="hint">Isolates carrying this mutation alone (no other graded mutation for the same drug).</p>`;
+}
+
+function card(i){
+  const r=CAT.rows[i], g=GRADE[r[5]]||GRADE[3];
+  const drug=CAT.drugs[r[0]], gene=GENES[r[1]], v=r[2];
+  const rule=r[6]>=0?CAT.sups[r[6]]:null;
+  const chg=r[7]>=0?CAT.chgs[r[7]]:null;
+  const eff=r[3]>=0?CAT.effects[r[3]]:null;
+  let h=`<div class="verdict"><div class="badge" style="background:var(${g.c})">${g.b}</div>
+    <div class="vt"><h2>${esc(g.t)}</h2>
+    <p><code>${esc(gene)}_${esc(v)}</code> · ${esc(drug)} · WHO Group ${r[5]}</p></div></div>`;
+
+  if(rule){
+    const kind=rule.startsWith("Rule:")?"an additional grading rule":"additional grading evidence";
+    h+=`<div class="card rulecard"><h3>Graded by ${kind}</h3>
+      <p><b>${esc(rule.replace(/^(Rule|Evidence): /,""))}</b></p>
+      <p class="hint">The statistical thresholds alone would have given a different grade. WHO applied this rule or evidence to reach the final grading shown above.</p></div>`;
+  }
+  h+=`<div class="card"><h3>Evidence <small>${esc(eff||"")}${r[4]?" · tier "+r[4]:""}</small></h3>
+    ${evidenceBar(r)}
+    <table class="stats">
+    <tr><th>Resistant isolates with mutation</th><td>${numf(r[10])}</td></tr>
+    <tr><th>Susceptible isolates with mutation</th><td>${numf(r[11])}</td></tr>
+    <tr><th>PPV when alone (95% CI)</th><td>${pct(r[12])}${r[13]!=null?" ("+pct(r[13])+" to "+pct(r[14])+")":""}</td></tr>
+    <tr><th>Odds ratio when alone</th><td>${r[15]==null?"–":(r[15]==="Inf"?"∞ (no susceptible isolates)":numf(r[15]))}${r[16]?" (significant)":r[15]!=null?" (not significant)":""}</td></tr>
+    <tr><th>Sensitivity</th><td>${pct(r[17])}</td></tr>
+    <tr><th>Specificity</th><td>${pct(r[18])}</td></tr>
+    ${r[19]?`<tr><th>Isolates with this mutation</th><td>${numf(r[19])}</td></tr>`:""}
+    </table>
+    ${r[20]===0?'<p class="hint">Figures are from the WHO dataset, which alone supported the initial grading.</p>':'<p class="hint">Figures are from the full (ALL) dataset.</p>'}
+    </div>`;
+
+  const pair=XRES.find(p=>p.includes(drug));
+  if(pair){
+    const other=pair.find(d=>d!==drug);
+    const oi=CAT.rows.findIndex(x=>CAT.drugs[x[0]]===other&&x[1]===r[1]&&x[2]===v);
+    h+=`<div class="card"><h3>Cross-resistance</h3>
+      <p>${esc(drug)} and ${esc(other)} share a cross-resistance rule in the third edition, applied in both directions: a mutation graded Group 1 or 2 for one is upgraded to Group 2 for the other.</p>
+      ${oi>=0?`<div class="xdrug"><div class="xd"><span class="mini" style="background:var(${(GRADE[CAT.rows[oi][5]]||GRADE[3]).c})">${(GRADE[CAT.rows[oi][5]]||GRADE[3]).b}</span><span>${esc(other)}: ${esc((GRADE[CAT.rows[oi][5]]||GRADE[3]).t)}</span></div></div>`
+        :`<p class="hint">This mutation is not graded for ${esc(other)}.</p>`}</div>`;
+  }
+  if(chg&&chg!=="No change") h+=`<div class="card"><h3>Change from the second edition</h3><p>${esc(chg)}</p></div>`;
+
+  const others=[];
+  CAT.rows.forEach((x,j)=>{if(j!==i&&x[1]===r[1]&&x[2]===v) others.push(j)});
+  if(others.length){
+    h+=`<div class="card"><h3>Same mutation, other drugs <small>${others.length}</small></h3><div class="xdrug">`;
+    others.forEach(j=>{const o=CAT.rows[j],og=GRADE[o[5]]||GRADE[3];
+      h+=`<div class="xd"><span class="mini" style="background:var(${og.c})">${og.b}</span><span>${esc(CAT.drugs[o[0]])}: ${esc(og.t)}</span></div>`});
+    h+=`</div></div>`;
+  }
+  return h;
+}
+
+function perfCard(drug){
+  if(!PERF||!drug||!PERF[drug]) return "";
+  const p=PERF[drug], sens=p.sens, spec=p.spec;
+  if(sens==null||sens==="NA") return "";
+  const miss=100-sens;
+  const tone = sens<50 ? "flag" : (sens<80 ? "flag warn" : "");
+  let warn="";
+  if(sens<50) warn=`<div class="flag">For ${esc(drug)} the catalogue finds fewer than half of phenotypically resistant isolates. A result with no resistance mutation is weak evidence of susceptibility for this drug.</div>`;
+  else if(sens<80) warn=`<div class="flag warn">For ${esc(drug)} the catalogue misses roughly ${miss.toFixed(0)}% of phenotypic resistance. Treat an absence of graded mutations with caution.</div>`;
+  return `<div class="card"><h3>How well the catalogue performs for ${esc(drug)}</h3>
+    <div class="pbar"><i class="d" style="width:${sens}%"></i><i class="m" style="width:${miss}%"></i></div>
+    <div class="elab"><span>${sens}% of resistance detected</span><span>${miss.toFixed(1)}% missed</span></div>
+    <table class="stats">
+      <tr><th>Sensitivity</th><td>${sens}%${p.sens2!=null&&p.sens2!=="NA"&&p.sens2!==sens?` (second edition ${p.sens2}%)`:""}</td></tr>
+      <tr><th>Specificity</th><td>${spec}%</td></tr>
+      <tr><th>Positive predictive value</th><td>${p.ppv==="NA"||p.ppv==null?"–":p.ppv+"%"}</td></tr>
+      <tr><th>Negative predictive value</th><td>${p.npv==="NA"||p.npv==null?"–":p.npv+"%"}</td></tr>
+      <tr><th>Resistant isolates missed</th><td>${numf(p.fn)} of ${numf((p.tp||0)+(p.fn||0))}</td></tr>
+    </table>
+    <p class="hint">Groups 1 and 2 counted as resistant, 75% allele frequency, all lineages, against phenotypic testing. From Web Annex B, full catalogue statistics.</p>
+    </div>${warn}`;
+}
+
+function geneView(gene,drug,hits){
+  const by={1:[],2:[],3:[],4:[],5:[]};
+  hits.forEach(i=>{const r=CAT.rows[i]; if(by[r[5]]) by[r[5]].push(i)});
+  const tot=hits.length;
+  let h=`<div class="verdict"><div class="badge" style="background:var(--co)"><span style="font-size:.5em">${esc(gene)}</span></div>
+    <div class="vt"><h2>${esc(gene)}</h2><p>${numf(tot)} graded row${tot===1?"":"s"}${drug?" for "+esc(drug):" across all drugs"}. Type a mutation to look one up.</p></div></div>`;
+  h+=`<div class="card"><h3>Grades in this gene</h3><div class="gsum">`;
+  [1,2,3,4,5].forEach(k=>{const g=GRADE[k];
+    h+=`<div class="gs"><i style="background:var(${g.c})">${g.b}</i><b>${numf(by[k].length)}</b><span>Group ${k}, ${esc(g.t.toLowerCase())}</span></div>`});
+  h+=`</div></div>`;
+  h+=perfCard(drug);
+  const key=by[1].concat(by[2]);
+  if(key.length){
+    h+=`<div class="hits"><h3>Associated with resistance (${key.length})</h3><div class="hitlist">`;
+    key.sort((a,b)=>(CAT.rows[b][19]||0)-(CAT.rows[a][19]||0));
+    key.slice(0,24).forEach(i=>{const r=CAT.rows[i],g=GRADE[r[5]];
+      h+=`<button type="button" class="hit" data-pick="${esc(GENES[r[1]]+" "+r[2])}" data-drug="${esc(CAT.drugs[r[0]])}">
+        <span class="mini" style="background:var(${g.c})">${g.b}</span>
+        <span><b>${esc(r[2])}</b><small>${esc(CAT.drugs[r[0]])} · Group ${r[5]}${r[19]?" · "+numf(r[19])+" isolates":""}</small></span></button>`});
+    h+=`</div>`;
+    if(key.length>24) h+=`<p class="hint">Showing the 24 most frequent of ${key.length}. Type a mutation to look up any other.</p>`;
+    h+=`</div>`;
+  }else{
+    h+=`<div class="flag warn">No mutation in <i>${esc(gene)}</i>${drug?" for "+esc(drug):""} is graded as associated with resistance in the third edition.</div>`;
+  }
+  return h;
+}
+
+function summaryText(i){
+  const r=CAT.rows[i],g=GRADE[r[5]]||GRADE[3];
+  const rule=r[6]>=0?CAT.sups[r[6]].replace(/^(Rule|Evidence): /,""):null;
+  const drug=CAT.drugs[r[0]], p=PERF&&PERF[drug];
+  let t=`${GENES[r[1]]}_${r[2]} · ${drug}\n`;
+  t+=`WHO Group ${r[5]}: ${g.t}\n`;
+  if(rule) t+=`Graded by: ${rule}\n`;
+  if(r[8]!=null&&r[9]!=null) t+=`Isolates with this mutation alone: ${r[8]} resistant, ${r[9]} susceptible\n`;
+  if(r[12]!=null) t+=`PPV when alone: ${(r[12]*100).toFixed(1)}%\n`;
+  if(p&&p.sens!=null&&p.sens!=="NA") t+=`Catalogue sensitivity for ${drug}: ${p.sens}% (misses ${(100-p.sens).toFixed(1)}% of phenotypic resistance)\n`;
+  t+=`Source: WHO catalogue of mutations in M. tuberculosis complex, third edition, 2026. Not validated for clinical use.`;
+  return t;
+}
+
+function gradeOne(gene,variant,drug){
+  const vs=variants(variant);
+  const out=[];
+  CAT.rows.forEach((r,i)=>{
+    if(GENES[r[1]]!==gene) return;
+    if(drug&&CAT.drugs[r[0]]!==drug) return;
+    const lv=r[2].toLowerCase();
+    for(const c of vs){ if(lv===c.toLowerCase()){out.push(i);return} }
+  });
+  if(out.length) return {kind:"cat",rows:out};
+  const rules=(ruleFor(gene,variant,drug)||[]).filter(x=>x.grade>0);
+  if(rules.length) return {kind:"rule",rule:rules[0]};
+  return {kind:"none"};
+}
+
+function batch(){
+  const txt=$("rep").value;
+  if(!txt.trim()){$("out").innerHTML='<div class="load">Paste some mutations, then choose Grade these.</div>';return}
+  const drug=$("drug").value;
+  const genePat=GENES.map(g=>g.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).sort((a,b)=>b.length-a.length).join("|");
+  const re=new RegExp("\\b("+genePat+")[_ :]*((?:p\\.|c\\.|n\\.)?[A-Za-z0-9*>_\\-]+)","gi");
+  const found=[]; const seen=new Set();
+  let m;
+  while((m=re.exec(txt))!==null){
+    const gene=GENES.find(g=>g.toLowerCase()===m[1].toLowerCase());
+    let v=(m[2]||"").trim().replace(/[.,;)]+$/,"");
+    if(!gene||!v) continue;
+    const key=gene+" "+v.toLowerCase();
+    if(seen.has(key)) continue;
+    seen.add(key);
+    found.push({gene,v});
+  }
+  if(!found.length){
+    $("out").innerHTML='<div class="flag warn">No gene names from the catalogue were found in that text. Check that gene names are spelled as the catalogue spells them, for example <code>rpoB</code>, <code>katG</code>, <code>pncA</code>, <code>Rv0678</code>.</div>';
+    return;
+  }
+  const res=found.map(f=>({...f,r:gradeOne(f.gene,f.v,drug)}));
+  let nR=0;
+  let rowsHtml="";
+  res.forEach(x=>{
+    let badge,label,note="",cls="";
+    if(x.r.kind==="cat"){
+      const best=x.r.rows.reduce((a,b)=>CAT.rows[a][5]<=CAT.rows[b][5]?a:b);
+      const r=CAT.rows[best], g=GRADE[r[5]]||GRADE[3];
+      badge=g; label=`Group ${r[5]}, ${g.t.toLowerCase()}`;
+      const drugs=[...new Set(x.r.rows.map(i=>CAT.drugs[CAT.rows[i][0]]))];
+      note=drugs.join(", ");
+      if(r[6]>=0) note+=" · "+esc(CAT.sups[r[6]].replace(/^(Rule|Evidence): /,""));
+      if(r[5]<=2){nR++;cls="g"+r[5]}
+    }else if(x.r.kind==="rule"){
+      const g=GRADE[x.r.rule.grade];
+      badge=g; label=`Group ${x.r.rule.grade}, ${g.t.toLowerCase()}`;
+      note=`By ${x.r.rule.rule} rule, not a catalogue entry${x.r.rule.drugs?" · "+x.r.rule.drugs.join(", "):""}`;
+      if(x.r.rule.grade<=2){nR++;cls="g2"}
+    }else{
+      badge={b:"?",c:"--mute"}; label="No WHO grade"; note="Not in the graded list";
+    }
+    rowsHtml+=`<tr class="${cls}"><td><span class="mini" style="background:var(${badge.c})">${badge.b}</span></td>
+      <td><b>${esc(x.gene)}</b> ${esc(x.v)}</td><td>${esc(label)}</td><td>${note}</td></tr>`;
+  });
+  let h=`<div class="verdict"><div class="badge" style="background:var(${nR?"--R":"--I"})">${nR||"0"}</div>
+    <div class="vt"><h2>${nR} of ${res.length} associated with resistance</h2>
+    <p>${drug?esc(drug):"All drugs"} · Groups 1 and 2 counted as associated</p></div></div>`;
+  if(!nR) h+=`<div class="flag warn">None of these is graded as associated with resistance. That is not the same as predicted susceptibility: the catalogue misses a share of phenotypic resistance for every drug, and this page cannot see the rest of the genome.</div>`;
+  h+=`<div class="flag info">Every mutation named in the text is graded, whether or not your report says it was detected. Check this list against the report before using it. This page also cannot see the rest of the genome, so it cannot apply rules that depend on genomic context.</div>`;
+  h+=`<div class="card"><h3>Mutations found (${res.length})</h3>
+    <table class="btab"><thead><tr><th></th><th>Mutation</th><th>Grade</th><th>Drugs and rules</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+  h+=perfCard(drug);
+  $("out").innerHTML=h;
+}
+
+function render(){
+  if(!CAT) return;
+  const res=lookup();
+  if(res.state==="empty"){$("out").innerHTML='<div class="load">Enter a gene and mutation to begin.</div>';sel=null;return}
+  if(res.state==="hit"){
+    const hits=res.hits, drug=$("drug").value;
+    /* gene only, no mutation typed: summarise the gene instead of dumping rows */
+    if(!res.q.rest&&res.q.gene){ $("out").innerHTML=geneView(res.q.gene,drug,hits); return; }
+    if(sel==null||!hits.includes(sel)) sel=hits[0];
+    let h=card(sel);
+    if(hits.length>1){
+      h+=`<div class="hits"><h3>Matching rows (${hits.length})</h3><div class="hitlist">`;
+      hits.slice(0,60).forEach(i=>{const r=CAT.rows[i],g=GRADE[r[5]]||GRADE[3];
+        h+=`<button type="button" class="hit${i===sel?" on":""}" data-i="${i}">
+          <span class="mini" style="background:var(${g.c})">${g.b}</span>
+          <span><b>${esc(GENES[r[1]])}_${esc(r[2])}</b><small>${esc(CAT.drugs[r[0]])} · ${esc(g.t)}</small></span></button>`});
+      h+=`</div>`;
+      if(hits.length>60) h+=`<p class="hint">Showing the first 60. Narrow the search or choose a drug.</p>`;
+      h+=`</div>`;
+    }
+    h+=perfCard(drug||CAT.drugs[CAT.rows[sel][0]]);
+    h+=`<button type="button" class="copy" id="cp">Copy summary</button>`;
+    $("out").innerHTML=h;
+    return;
+  }
+  /* miss: not in the graded list */
+  const q=res.q, drug=$("drug").value;
+  const all=ruleFor(q.gene,q.rest,drug)||[];
+  const graded=all.filter(r=>r.grade>0), notes=all.filter(r=>r.grade===0);
+  let h="";
+  if(graded.length){
+    const t=graded[0], g=GRADE[t.grade];
+    h+=`<div class="verdict"><div class="badge" style="background:var(${g.c})">${g.b}</div>
+      <div class="vt"><h2>${esc(g.t)}</h2><p>By additional grading rule, not a catalogue entry</p></div></div>`;
+  }else{
+    h+=`<div class="verdict"><div class="badge" style="background:var(--mute)">?</div>
+      <div class="vt"><h2>No WHO grade</h2>
+      <p>${esc(q.gene?q.gene+" ":"")}${esc(q.rest||"")} is not in the graded mutation list</p></div></div>`;
+  }
+  all.forEach(t=>{
+    h+=`<div class="card rulecard"><h3>${t.grade>0?"Rule applied: ":""}${esc(t.rule)}</h3><p>${t.txt}</p>
+      ${t.drugs?`<p class="hint">Applies to: ${t.drugs.map(esc).join(", ")}.</p>`:""}</div>`;
+  });
+  if(graded.length) h+=`<div class="flag warn">This mutation is not listed in the graded mutation list. The grade above comes from this page applying a WHO additional grading rule to what you typed. Confirm it against Web Annex A before relying on it, and check that the mutation really has the effect the rule assumes.</div>`;
+  h+=`<div id="ungr"></div>`+perfCard(drug);
+  $("out").innerHTML=h;
+  checkUngraded(q,drug,graded.length>0||notes.length>0);
+}
+
+async function checkUngraded(q,drug,quiet){
+  if(!UNG){
+    try{const r=await fetch("ungraded.json");if(r.ok)UNG=await r.json()}catch(e){}
+  }
+  if(!UNG||!$("ungr")) return;
+  const vs=variants(q.rest);
+  const hits=UNG.rows.filter(r=>{
+    if(q.gene&&UNG.genes[r[1]]!==q.gene) return false;
+    if(drug&&UNG.drugs[r[0]]!==drug) return false;
+    if(!q.rest) return true;
+    for(const c of vs){if(c.startsWith("#codon:")){if(new RegExp("[A-Za-z]{3}"+c.slice(7)+"(?![0-9])").test(r[2]))return true}
+      else if(r[2].toLowerCase().includes(c.toLowerCase()))return true}
+    return false;
+  });
+  if(hits.length){
+    const r=hits[0];
+    $("ungr").innerHTML=`<div class="card"><h3>In the ungraded list</h3>
+      <p><code>${esc(UNG.genes[r[1]])}_${esc(r[2])}</code> was seen in the dataset but could not be graded. Seen in ${numf(r[3])} isolate${r[3]===1?"":"s"}${r[4]!=null?" (frequency "+(r[4]*100).toFixed(4)+"%)":""}.</p>
+      <p class="hint">WHO publishes these separately from the graded list. An ungraded mutation is not evidence of susceptibility.</p>
+      ${hits.length>1?`<p class="hint">${hits.length} ungraded rows match across drugs.</p>`:""}</div>`;
+  }else{
+    $("ungr").innerHTML=quiet
+      ?`<p class="hint">Not listed anywhere in the third-edition catalogue data, graded or ungraded.</p>`
+      :`<div class="card"><h3>Not in the catalogue</h3>
+      <p>This mutation does not appear anywhere in the third-edition catalogue data, graded or ungraded. Check the spelling and the gene name, or whether your report uses a different nomenclature (for example nucleotide <code>c.</code> or <code>n.</code> notation rather than protein <code>p.</code> notation).</p>
+      <p class="hint">A mutation that is absent from the catalogue has no WHO grade. That is not the same as being neutral.</p></div>`;
+  }
+}
+
+let SI=-1;
+function suggestions(){
+  const raw=$("q").value.trim();
+  if(!UNIQ||raw.length<2) return [];
+  const q=parseQ(raw);
+  const drug=$("drug").value;
+  const t=raw.toLowerCase().replace(/\s+/g," ");
+  let pool=UNIQ;
+  if(q&&q.gene) pool=UNIQ.filter(u=>u.gene===q.gene);
+  const rest=(q&&q.rest||"").toLowerCase();
+  const vs=[...variants(q&&q.rest||"")].filter(x=>!x.startsWith("#codon:")).map(x=>x.toLowerCase());
+  const out=[];
+  for(const u of pool){
+    if(out.length>=120) break;
+    if(!rest){ out.push(u); continue; }
+    const lv=u.v.toLowerCase();
+    if(lv===rest||vs.includes(lv)) out.unshift(u);
+    else if(lv.includes(rest)||vs.some(x=>lv.includes(x))||u.k.includes(t)) out.push(u);
+  }
+  if(!q||!q.gene){
+    const gm=GENES.filter(g=>g.toLowerCase().startsWith(t)).slice(0,4);
+    gm.forEach(g=>out.unshift({k:g,gene:g,v:"",n:null,best:null,gene_only:true}));
+  }
+  return out.slice(0,8);
+}
+function drawSugg(){
+  const list=suggestions(), el=$("sugg");
+  if(!list.length){el.hidden=true;$("q").setAttribute("aria-expanded","false");return}
+  el.innerHTML=list.map((u,i)=>{
+    const g=u.gene_only?null:GRADE[u.best];
+    return `<li role="option" class="${i===SI?"on":""}" data-pick="${esc(u.gene_only?u.gene:u.gene+" "+u.v)}">
+      <span>${esc(u.gene_only?u.gene:u.gene+" "+u.v)}</span>
+      <small>${u.gene_only?"browse gene":(g?"Group "+u.best:"")}${u.n?" · "+numf(u.n)+" isolates":""}</small></li>`}).join("");
+  el.hidden=false;$("q").setAttribute("aria-expanded","true");
+}
+function hideSugg(){$("sugg").hidden=true;SI=-1;$("q").setAttribute("aria-expanded","false")}
+function pick(v){$("q").value=v;hideSugg();sel=null;render()}
+
+$("sugg").addEventListener("mousedown",e=>{const li=e.target.closest("li[data-pick]");if(li){e.preventDefault();pick(li.dataset.pick)}});
+let MODE=1;
+function setMode(n){
+  MODE=n;
+  $("m1").classList.toggle("on",n===1); $("m2").classList.toggle("on",n===2);
+  $("pane1").hidden=n!==1; $("pane2").hidden=n!==2;
+  hideSugg();
+  if(n===2) batch(); else render();
+}
+$("m1").addEventListener("click",()=>setMode(1));
+$("m2").addEventListener("click",()=>setMode(2));
+$("rgo").addEventListener("click",batch);
+$("rep").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.metaKey||e.ctrlKey))batch()});
+$("q").addEventListener("blur",()=>setTimeout(hideSugg,120));
+$("q").addEventListener("keydown",e=>{
+  const el=$("sugg"); if(el.hidden) return;
+  const n=el.children.length;
+  if(e.key==="ArrowDown"){e.preventDefault();SI=(SI+1)%n;drawSugg()}
+  else if(e.key==="ArrowUp"){e.preventDefault();SI=(SI-1+n)%n;drawSugg()}
+  else if(e.key==="Enter"&&SI>=0){e.preventDefault();pick(el.children[SI].dataset.pick)}
+  else if(e.key==="Escape"){hideSugg()}
+});
+$("q").addEventListener("input",()=>{
+  sel=null;SI=-1;
+  clearTimeout(TIMER);
+  TIMER=setTimeout(()=>{drawSugg();render()},120);
+});
+$("drug").addEventListener("change",()=>{sel=null;hideSugg();MODE===2?batch():render()});
+$("out").addEventListener("click",async e=>{
+  const cp=e.target.closest("#cp");
+  if(cp&&sel!=null){
+    try{await navigator.clipboard.writeText(summaryText(sel));cp.textContent="Copied";setTimeout(()=>{cp.textContent="Copy summary"},1500)}
+    catch(err){cp.textContent="Press Ctrl+C";}
+    return;
+  }
+  const b=e.target.closest(".hit");if(!b)return;
+  if(b.dataset.pick){$("q").value=b.dataset.pick;if(b.dataset.drug)$("drug").value=b.dataset.drug;sel=null;render();window.scrollTo({top:0,behavior:"smooth"});return}
+  sel=+b.dataset.i;render()});
+$("ex").addEventListener("click",e=>{const b=e.target.closest("button[data-q]");if(b){$("q").value=b.dataset.q;$("drug").value=b.dataset.d||"";sel=null;hideSugg();render()}});
+boot();
+</script>
+</body>
+</html>
