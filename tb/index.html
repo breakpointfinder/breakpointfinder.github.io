@@ -284,6 +284,18 @@ function lookup(){
     else { for(const cand of vs){ if(v.toLowerCase()===cand.toLowerCase()||v.toLowerCase().includes(cand.toLowerCase())){ok=true;break} } }
     if(ok) hits.push(i);
   });
+  if(!hits.length&&drug){
+    const any=[];
+    CAT.rows.forEach((r,i)=>{
+      if(q.gene&&GENES[r[1]]!==q.gene) return;
+      const v=r[2]; let ok=false;
+      if(!q.rest) ok=true;
+      else if(codon){ const c=codon.slice(7); ok=new RegExp("[A-Za-z]{3}"+c+"(?![0-9])").test(v)||new RegExp("[.\\-]"+c+"(?![0-9])").test(v); }
+      else { for(const cand of vs){ if(v.toLowerCase()===cand.toLowerCase()||v.toLowerCase().includes(cand.toLowerCase())){ok=true;break} } }
+      if(ok) any.push(i);
+    });
+    if(any.length) return {state:"otherdrug",hits:any,q,drug};
+  }
   if(hits.length){
     hits.sort((a,b)=>{
       const A=CAT.rows[a],B=CAT.rows[b];
@@ -551,6 +563,23 @@ function render(){
     $("out").innerHTML=h;
     return;
   }
+  if(res.state==="otherdrug"){
+    const drugs=[...new Set(res.hits.map(i=>CAT.drugs[CAT.rows[i][0]]))];
+    const best=res.hits.reduce((a,b)=>CAT.rows[a][5]<=CAT.rows[b][5]?a:b);
+    const r=CAT.rows[best], g=GRADE[r[5]]||GRADE[3];
+    let h=`<div class="verdict"><div class="badge" style="background:var(--mute)">–</div>
+      <div class="vt"><h2>No grade for ${esc(res.drug)}</h2>
+      <p><code>${esc(GENES[r[1]])}_${esc(r[2])}</code> is in the catalogue, but not for ${esc(res.drug)}</p></div></div>`;
+    h+=`<div class="card rulecard"><h3>Graded for ${drugs.length===1?"a different drug":"other drugs"}</h3>
+      <p>WHO grades this mutation for ${drugs.map(esc).join(", ")}. It has no grading for ${esc(res.drug)}, because the catalogue links a gene to the drugs whose resistance it affects.</p>
+      <div class="xdrug">${drugs.map(d=>{
+        const i=res.hits.find(j=>CAT.drugs[CAT.rows[j][0]]===d), x=CAT.rows[i], xg=GRADE[x[5]]||GRADE[3];
+        return `<div class="xd"><span class="mini" style="background:var(${xg.c})">${xg.b}</span><span>${esc(d)}: ${esc(xg.t)}</span></div>`}).join("")}</div>
+      <button type="button" class="copy" data-switch="${esc(drugs[0])}">Show it for ${esc(drugs[0])}</button></div>`;
+    h+=`<p class="hint">An absence of grading for one drug says nothing about that drug. It means WHO has no evidence tying this mutation to it.</p>`;
+    $("out").innerHTML=h;
+    return;
+  }
   /* miss: not in the graded list */
   const q=res.q, drug=$("drug").value;
   const all=ruleFor(q.gene,q.rest,drug)||[];
@@ -575,6 +604,12 @@ function render(){
   checkUngraded(q,drug,graded.length>0||notes.length>0);
 }
 
+function geneDrugs(gene){
+  if(!gene) return [];
+  const d=new Set();
+  CAT.rows.forEach(r=>{if(GENES[r[1]]===gene) d.add(CAT.drugs[r[0]])});
+  return [...d].sort();
+}
 async function checkUngraded(q,drug,quiet){
   if(!UNG){
     try{const r=await fetch("ungraded.json");if(r.ok)UNG=await r.json()}catch(e){}
@@ -600,6 +635,9 @@ async function checkUngraded(q,drug,quiet){
       ?`<p class="hint">Not listed anywhere in the third-edition catalogue data, graded or ungraded.</p>`
       :`<div class="card"><h3>Not in the catalogue</h3>
       <p>This mutation does not appear anywhere in the third-edition catalogue data, graded or ungraded. Check the spelling and the gene name, or whether your report uses a different nomenclature (for example nucleotide <code>c.</code> or <code>n.</code> notation rather than protein <code>p.</code> notation).</p>
+      ${(()=>{const gd=geneDrugs(q.gene);
+        if(!gd.length) return q.gene?`<p class="hint"><i>${esc(q.gene)}</i> does not appear in the graded list for any drug.</p>`:"";
+        return `<p class="hint">In this catalogue <i>${esc(q.gene)}</i> is graded for ${gd.map(esc).join(", ")}${drug&&!gd.includes(drug)?`, not for <b>${esc(drug)}</b>. Check the drug you have selected.`:"."}</p>`})()}
       <p class="hint">A mutation that is absent from the catalogue has no WHO grade. That is not the same as being neutral.</p></div>`;
   }
 }
@@ -677,6 +715,8 @@ $("out").addEventListener("click",async e=>{
     catch(err){cp.textContent="Press Ctrl+C";}
     return;
   }
+  const sw=e.target.closest("[data-switch]");
+  if(sw){$("drug").value=sw.dataset.switch;sel=null;render();return}
   const b=e.target.closest(".hit");if(!b)return;
   if(b.dataset.pick){$("q").value=b.dataset.pick;if(b.dataset.drug)$("drug").value=b.dataset.drug;sel=null;render();window.scrollTo({top:0,behavior:"smooth"});return}
   sel=+b.dataset.i;render()});
