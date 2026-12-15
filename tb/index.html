@@ -104,6 +104,20 @@ footer a,.vt a,.card a{color:var(--co)}
 .gs{display:flex;gap:10px;align-items:center;font-size:14px}
 .gs i{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#fff;font:600 13px "Space Grotesk",sans-serif;font-style:normal;flex:none}
 .gs b{font-variant-numeric:tabular-nums;min-width:3.5em}
+.crit{list-style:none;margin:8px 0 0;padding:0}
+.crit li{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.crit li:first-child{border-top:0}
+.crit i{font-style:normal;font-weight:700;flex:none;width:20px;text-align:center}
+.crit .y{color:var(--S)}
+.crit .n{color:var(--R)}
+.crit small{display:block;color:var(--mute);font-size:13px}
+.tierhead{font:600 15px "Space Grotesk",Inter,sans-serif;margin:16px 0 6px;display:flex;gap:8px;align-items:baseline}
+.tierhead small{font:400 13px Inter,sans-serif;color:var(--mute)}
+.btab tr.tB td{background:var(--Ib)}
+.trend{display:inline-block;font:600 12px Inter,sans-serif;padding:1px 8px;border-radius:999px;margin-left:8px;vertical-align:1px;white-space:nowrap}
+.trend.up{background:var(--Rb);color:var(--R)}
+.trend.down{background:var(--Sb);color:var(--S)}
+.trend.new{background:var(--zone);color:var(--co)}
 .modes{display:flex;gap:6px;margin-bottom:14px}
 .modes button{flex:1;font:600 14px Inter,sans-serif;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--mute);cursor:pointer}
 .modes button.on{border-color:var(--co);background:var(--co);color:#fff}
@@ -134,6 +148,10 @@ textarea:focus{outline:2px solid var(--co);outline-offset:1px}
       <button type="button" id="m1" class="on">One mutation</button>
       <button type="button" id="m2">Paste a report</button>
     </div>
+    <div class="f">
+      <label for="drug">Drug</label>
+      <select id="drug"><option value="">Any drug</option></select>
+    </div>
     <div id="pane2" hidden>
       <div class="f">
         <label for="rep">Paste the mutations from a report</label>
@@ -149,12 +167,9 @@ textarea:focus{outline:2px solid var(--co);outline-offset:1px}
       <ul id="sugg" class="sugg" hidden role="listbox"></ul>
       <div class="hint">Three-letter or one-letter forms both work: <code>rpoB S450L</code>, <code>katG Ser315Thr</code>, <code>rrs n.1401A&gt;G</code>, <code>pncA 134</code>.</div>
     </div>
-    <div class="f">
-      <label for="drug">Drug</label>
-      <select id="drug"><option value="">Any drug</option></select>
-    </div>
     <div class="ex" id="ex"></div>
     </div>
+
     <div class="hint" id="count"></div>
     <div class="legend">
       <h4>WHO confidence groups</h4>
@@ -364,7 +379,7 @@ function card(i){
   const eff=r[3]>=0?CAT.effects[r[3]]:null;
   let h=`<div class="verdict"><div class="badge" style="background:var(${g.c})">${g.b}</div>
     <div class="vt"><h2>${esc(g.t)}</h2>
-    <p><code>${esc(gene)}_${esc(v)}</code> · ${esc(drug)} · WHO Group ${r[5]}</p></div></div>
+    <p><code>${esc(gene)}_${esc(v)}</code> · ${esc(drug)} · WHO Group ${r[5]}${trendTag(chg)}</p></div></div>
     <p class="hint" style="margin:-6px 0 12px">${esc(MEANING[r[5]]||"")}</p>`;
   if(v==="LoF") h+=`<div class="card"><h3>What this row covers</h3>
     <p>LoF is a category, not a single mutation. This row pools every loss-of-function mutation in <i>${esc(gene)}</i>: frameshifts, premature stop codons, start-codon loss and whole-gene deletion. A particular mutation of that kind may also have a row of its own.</p></div>`;
@@ -390,12 +405,17 @@ function card(i){
     </table>
     ${r[20]===0?'<p class="hint">Figures are from the WHO dataset, which alone supported the initial grading.</p>':'<p class="hint">Figures are from the full (ALL) dataset.</p>'}
     </div>`;
-  if(!r[8]&&!r[9]&&r[5]===3&&r[10]){
-    h+=`<div class="card"><h3>Why this stayed uncertain</h3>
-      <p>This mutation was never seen on its own. Every isolate carrying it also carried another graded mutation for ${esc(drug)}, so the phenotype cannot be attributed to it. Group 1 requires at least five isolates with the mutation alone, so no number of resistant isolates in other company can move it out of Group 3.</p>
-      <p class="hint">Seen in ${numf(r[10])} resistant and ${numf(r[11])} susceptible isolates, always alongside something else.</p></div>`;
+  if(r[5]===3){
+    const dep=depth(r), cr=criteria(r);
+    h+=`<div class="card"><h3>Why this is uncertain <small>${esc(dep.t)}</small></h3>
+      <p>${esc(dep.d)}</p>`;
+    if(dep.k!=="none"){
+      h+=`<p class="hint" style="margin-top:10px">Met ${cr.met} of the 5 criteria WHO requires for Group 1:</p>
+        <ul class="crit">${cr.list.map(c=>`<li><i class="${c.ok?"y":"n"}">${c.ok?"✓":"✗"}</i><span>${esc(c.t)}<small>${esc(c.got)}</small></span></li>`).join("")}</ul>`;
+      if(cr.met>=3) h+=`<p class="cav">This came close to the threshold. That is not evidence it causes resistance, only that WHO's criteria were nearly met. Treat it as a candidate worth watching rather than a finding.</p>`;
+    }
+    h+=`</div>`;
   }
-
   const chgLine = (chg&&chg!=="No change") ? `<div class="card"><h3>Change from the second edition</h3><p>${esc(chg)}</p></div>` : "";
   const pair=XRES.find(p=>p.includes(drug));
   const others=[];
@@ -423,6 +443,33 @@ function card(i){
   }
   h+=chgLine;
   return h;
+}
+
+/* WHO Group 1 criteria, Web Annex A. Returns which were met. */
+function criteria(r){
+  const solo=(r[8]||0)+(r[9]||0);
+  const orv=r[15]==="Inf"?Infinity:r[15];
+  const c=[
+    {ok:solo>=5, t:"At least 5 isolates carried it alone", got:`${numf(solo)} isolate${solo===1?"":"s"}`},
+    {ok:r[13]!=null&&r[13]>=0.25, t:"Lower 95% bound of PPV when alone at least 25%", got:r[13]==null?"not calculable":pct(r[13])},
+    {ok:typeof orv==="number"&&orv>1, t:"Odds ratio above 1", got:r[15]==null?"not calculable":(r[15]==="Inf"?"∞":numf(r[15]))},
+    {ok:typeof orv==="number"&&orv>1, t:"Odds ratio when alone above 1", got:r[15]==null?"not calculable":(r[15]==="Inf"?"∞":numf(r[15]))},
+    {ok:!!r[16], t:"Statistically significant after false discovery correction", got:r[16]?"significant":"not significant"}
+  ];
+  return {list:c, met:c.filter(x=>x.ok).length, solo};
+}
+function depth(r){
+  const solo=(r[8]||0)+(r[9]||0);
+  if(solo===0) return {k:"none",t:"Never seen alone",d:"No isolate carried this mutation without another graded mutation for the same drug, so no phenotype can be attributed to it. The catalogue cannot classify it at all, however many isolates carried it alongside something else."};
+  if(solo<5) return {k:"few",t:"Seen alone only "+solo+" time"+(solo===1?"":"s"),d:"Group 1 requires at least five isolates carrying the mutation alone. This one falls short, so it is under-studied rather than assessed and rejected."};
+  return {k:"enough",t:"Assessed on "+numf(solo)+" isolates seen alone",d:"There were enough isolates to assess this mutation. It remains uncertain because it failed on the statistical criteria below, not for want of data."};
+}
+function trendTag(chg){
+  if(!chg||chg==="No change") return "";
+  if(/^Up from/.test(chg)) return ` <span class="trend up" title="${esc(chg)}">moved up since 2nd ed.</span>`;
+  if(/^Down from/.test(chg)) return ` <span class="trend down" title="${esc(chg)}">moved down since 2nd ed.</span>`;
+  if(/^New/.test(chg)) return ` <span class="trend new">new this edition</span>`;
+  return "";
 }
 
 function perfCard(drug){
@@ -528,36 +575,51 @@ function batch(){
     return;
   }
   const res=found.map(f=>({...f,r:gradeOne(f.gene,f.v,drug)}));
-  let nR=0;
-  let rowsHtml="";
+
+  const T={A:[],B:[],C:[],D:[],E:[],F:[]};
   res.forEach(x=>{
-    let badge,label,note="",cls="";
-    if(x.r.kind==="cat"){
-      const best=x.r.rows.reduce((a,b)=>CAT.rows[a][5]<=CAT.rows[b][5]?a:b);
-      const r=CAT.rows[best], g=GRADE[r[5]]||GRADE[3];
-      badge=g; label=`Group ${r[5]}, ${g.t.toLowerCase()}`;
-      const drugs=[...new Set(x.r.rows.map(i=>CAT.drugs[CAT.rows[i][0]]))];
-      note=drugs.join(", ");
-      if(r[6]>=0) note+=" · "+esc(CAT.sups[r[6]].replace(/^(Rule|Evidence): /,""));
-      if(r[5]<=2){nR++;cls="g"+r[5]}
-    }else if(x.r.kind==="rule"){
-      const g=GRADE[x.r.rule.grade];
-      badge=g; label=`Group ${x.r.rule.grade}, ${g.t.toLowerCase()}`;
-      note=`By ${x.r.rule.rule} rule, not a catalogue entry${x.r.rule.drugs?" · "+x.r.rule.drugs.join(", "):""}`;
-      if(x.r.rule.grade<=2){nR++;cls="g2"}
-    }else{
-      badge={b:"?",c:"--mute"}; label="No WHO grade"; note="Not in the graded list";
-    }
-    rowsHtml+=`<tr class="${cls}"><td><span class="mini" style="background:var(${badge.c})">${badge.b}</span></td>
-      <td><b>${esc(x.gene)}</b> ${esc(x.v)}</td><td>${esc(label)}</td><td>${note}</td></tr>`;
+    if(x.r.kind==="rule"){ x.grade=x.r.rule.grade; x.label=`Group ${x.grade}, ${GRADE[x.grade].t.toLowerCase()}`;
+      x.note=`By ${x.r.rule.rule} rule, not a catalogue entry`; T[x.grade<=2?"A":"E"].push(x); return }
+    if(x.r.kind==="none"){ x.grade=null; x.label="No WHO grade"; x.note="Not in the graded list"; T.F.push(x); return }
+    const best=x.r.rows.reduce((a,b)=>CAT.rows[a][5]<=CAT.rows[b][5]?a:b);
+    const r=CAT.rows[best]; x.row=r; x.grade=r[5];
+    x.drugs=[...new Set(x.r.rows.map(i=>CAT.drugs[CAT.rows[i][0]]))];
+    x.label=`Group ${r[5]}, ${(GRADE[r[5]]||GRADE[3]).t.toLowerCase()}`;
+    x.chg=r[7]>=0?CAT.chgs[r[7]]:"";
+    if(r[5]<=2){ x.note=x.drugs.join(", "); if(r[6]>=0) x.note+=" · "+CAT.sups[r[6]].replace(/^(Rule|Evidence): /,""); T.A.push(x); return }
+    if(r[5]>=4){ x.note=x.drugs.join(", "); T.E.push(x); return }
+    const cr=criteria(r), dep=depth(r);
+    x.met=cr.met; x.solo=cr.solo; x.ppv=r[12];
+    x.note=`${x.drugs.join(", ")} · met ${cr.met} of 5 criteria · seen alone ${numf(cr.solo)}x`;
+    T[dep.k==="enough"?"B":(dep.k==="few"?"C":"D")].push(x);
   });
-  let h=`<div class="verdict"><div class="badge" style="background:var(${nR?"--R":"--I"})">${nR||"0"}</div>
+  T.A.sort((a,b)=>a.grade-b.grade);
+  T.B.sort((a,b)=>b.met-a.met||(b.ppv||0)-(a.ppv||0)||b.solo-a.solo);
+  T.C.sort((a,b)=>b.met-a.met||b.solo-a.solo);
+
+  const brow=x=>{
+    const g=x.grade?(GRADE[x.grade]||GRADE[3]):{b:"?",c:"--mute"};
+    return `<tr><td><span class="mini" style="background:var(${g.c})">${g.b}</span></td>
+      <td><b>${esc(x.gene)}</b> ${esc(x.v)}${trendTag(x.chg)}</td><td>${esc(x.label)}</td><td>${esc(x.note||"")}</td></tr>`;
+  };
+  const section=(list,title,sub)=>list.length?`<div class="tierhead">${esc(title)} <small>${list.length}${sub?" · "+esc(sub):""}</small></div>
+    <table class="btab"><tbody>${list.map(brow).join("")}</tbody></table>`:"";
+
+  const nR=T.A.length;
+  let h=`<div class="verdict"><div class="badge" style="background:var(${nR?"--R":"--I"})">${nR}</div>
     <div class="vt"><h2>${nR} of ${res.length} associated with resistance</h2>
-    <p>${drug?esc(drug):"All drugs"} · Groups 1 and 2 counted as associated</p></div></div>`;
-  if(!nR) h+=`<div class="flag warn">None of these is graded as associated with resistance. That is not the same as predicted susceptibility: the catalogue misses a share of phenotypic resistance for every drug, and this page cannot see the rest of the genome.</div>`;
-  h+=`<div class="flag info">Every mutation named in the text is graded, whether or not your report says it was detected. Check this list against the report before using it. This page also cannot see the rest of the genome, so it cannot apply rules that depend on genomic context.</div>`;
-  h+=`<div class="card"><h3>Mutations found (${res.length})</h3>
-    <table class="btab"><thead><tr><th></th><th>Mutation</th><th>Grade</th><th>Drugs and rules</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+    <p>${drug?esc(drug):"All drugs"} · ${res.length} mutation${res.length===1?"":"s"} found in the text</p></div></div>`;
+  h+=`<div class="flag info">Every mutation named in the text is graded, whether or not your report says it was detected. Check this list against the report. This page cannot see the rest of the genome, so it cannot apply rules that depend on genomic context.</div>`;
+  if(!nR) h+=`<div class="flag warn">None is graded as associated with resistance. That is not predicted susceptibility: the catalogue misses a share of phenotypic resistance for every drug.</div>`;
+
+  h+=section(T.A,"Associated with resistance","act on these");
+  h+=section(T.B,"Uncertain, but assessed on real data","ranked by how close they came to Group 1");
+  h+=section(T.C,"Uncertain and under-studied","seen alone fewer than 5 times");
+  h+=section(T.D,"Uncertain and unclassifiable","never seen alone");
+  h+=section(T.F,"Not in the catalogue","no WHO grade either way");
+  if(T.E.length) h+=`<details class="moredetail"><summary>Not associated with resistance <small>${T.E.length} set aside</small></summary>
+    <table class="btab"><tbody>${T.E.map(brow).join("")}</tbody></table></details>`;
+  h+=`<p class="hint" style="margin-top:14px">Ranking reflects how close a variant came to WHO's own statistical thresholds, not how likely it is to cause resistance. A near miss may still be irrelevant, and a variant with no data may matter a great deal.</p>`;
   h+=perfCard(drug);
   $("out").innerHTML=h;
 }

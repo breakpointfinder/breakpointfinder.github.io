@@ -44,7 +44,19 @@ A mutation found in neither list is reported as absent from the catalogue, which
 
 **One mutation.** Type a gene and mutation, optionally pick a drug. Suggestions appear as you type, ordered by how many isolates carry each mutation. Typing a gene name alone browses that gene: a count by confidence group, then its resistance-associated mutations.
 
-**Paste a report.** Paste free text and every mutation named in it is graded in one table. The page cannot tell a detected mutation from one the report lists as not detected, so it grades everything it finds and says so.
+**Paste a report.** Paste free text and every mutation named in it is graded, then triaged into sections: associated with resistance, uncertain but assessed on real data (ranked by how close each came to Group 1), uncertain and under-studied, uncertain and unclassifiable, and not in the catalogue. Mutations not associated with resistance are collapsed out of the way. This addresses the documented problem that a sequencing pipeline can return around 29 unclassified variants per isolate. Ranking reflects closeness to WHO's statistical thresholds, not likelihood of causing resistance, and the page says so. The page cannot tell a detected mutation from one the report lists as not detected, so it grades everything it finds and says so.
+
+## Reading an uncertain result
+
+Group 3 holds 44,909 of the 64,710 graded mutations, and it covers three very different situations. The page separates them:
+
+- **Never seen alone** (24,296 mutations). No isolate carried the mutation without another graded mutation for the same drug, so no phenotype can be attributed to it. It cannot be classified at all, whatever the raw counts.
+- **Seen alone fewer than five times** (18,467). Under-studied rather than assessed and rejected, since Group 1 requires at least five.
+- **Assessed on five or more** (2,146). Genuinely evaluated and still uncertain.
+
+For the last two the page shows which of WHO's five Group 1 criteria the mutation met and which it failed, with the actual value beside each. Across the whole catalogue only 31 Group 3 mutations met four of the five. Where three or more are met the page says the mutation came close to the threshold and that this is not evidence it causes resistance.
+
+Mutations that changed grade between the second and third editions are tagged as moved up, moved down or new this edition.
 
 ## Catalogue performance by drug
 
